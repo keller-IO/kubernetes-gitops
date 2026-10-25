@@ -63,8 +63,12 @@ backend:
         secretKeyRef: { name: ciso-assistant-s3, key: AWS_SECRET_ACCESS_KEY }
   # Startwerte ohne Messung (neue App); nach der ersten Betriebswoche per
   # `kubectl top` nachziehen. Gunicorn laeuft mit 3 Workern.
+  # 14.10.2026 nachgezogen: Speicher-Maximum 748Mi (14 Tage) passt zu 768Mi.
+  # CPU p95 0m, max 509m — Request 200m -> 50m, Spitzen bursten ohne Limit.
+  # 30.11.2026: Seit ~21.11. liegt der Ruhewert dauerhaft bei ~825Mi (vorher
+  # ~440Mi), 14-Tage-Maximum 1020Mi — ueber 768Mi, Request daher 1Gi.
   resources:
-    requests: { cpu: 200m, memory: 768Mi }
+    requests: { cpu: 50m, memory: 1Gi }
     limits: { memory: 1536Mi }
   huey:
     # Huey erzeugt Exporte/Reports und braucht denselben Storage wie das Backend.
