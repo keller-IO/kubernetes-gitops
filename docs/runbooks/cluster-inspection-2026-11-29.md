@@ -103,8 +103,18 @@ Der Proxmox-Backup-Job auf cloud67 endete am 28.11. mit nicht erreichbarem
 `nasnfs`-Fleecing-Storage und am 29.11. mit `EDQUOT` beim Anlegen einer
 PBS-Task-Datei unter `/var/log/proxmox-backup/tasks` (VM 2023); VM 2021 traf
 zudem einen `storage-nasnfs`-Lock-Timeout. Die Jobs sind also tatsächlich
-fehlgeschlagen. Der PBS-Host `192.168.23.27` war bei der Nachprüfung per SSH
-nicht erreichbar; ohne Host-Zugriff lässt sich die Quota-Ursache nicht sicher
-beheben. Für den Proxmox/PBS-Betrieb: Erreichbarkeit, Task-Verzeichnis-Quota
-und `nasnfs`-Mount prüfen, danach einen Backup-Lauf je betroffener VM und die
-Stale-Alarme verifizieren.
+fehlgeschlagen. Die Sicherungsverzeichnisse vom 29.11. für VM 113, 8012 und
+8031 enthalten kein Manifest. Jüngste nachgewiesene Manifeste: VM 113 vom 27.11.,
+VM 8012 und 8031 vom 28.11. (jeweils UTC).
+
+Nachprüfung über den Proxmox-Host u22: PBS-LXC 2000 hat eine ZFS-Rootfs-Refquota
+von 10 GiB, vollständig belegt; allein die Tasklogs belegen 8,3 GiB.
+Der Backup-Datastore `/backups` ist ein separates XFS-Dateisystem mit 8,0 TiB frei.
+`rpool` ist online und hat 3,36 TiB frei. Nicht löschende Sofortmaßnahme für den
+PBS-Betrieb: Rootfs des CT 2000 um 10 GiB erweitern, dann native
+`task-log-max-days`-Retention auf 30 Tage setzen und die drei Backups nachholen.
+Vor jedem Nachlauf die PBS-API-Erreichbarkeit von den Proxmox-Nodes prüfen:
+cloud67 meldete zuletzt `No route to host`. `nasnfs` ist auf cloud67 inzwischen
+wieder gemountet. Für Rootfs-Größe und Tasklog-Retention wurde in
+`cfgmgmt01:/etc/ansible` keine bestehende deklarative Verwaltung gefunden;
+die PBS-Betriebsänderung gehört daher in einen separaten Infrastrukturvorgang.
