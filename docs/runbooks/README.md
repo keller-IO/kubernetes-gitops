@@ -11,6 +11,7 @@ Pro Vorgang eine Markdown-Datei.
 - [cluster-inspection-2026-11-13.md](cluster-inspection-2026-11-13.md) — Bestandsaufnahme: Slot-WAL-Obergrenze und CNPG-Alarmregeln behoben (#481), Roundcube-OOM durch Bildvorschauen, yealink-Ursache (entwertetes App-Passwort), Speicher und offene Punkte.
 - [cluster-inspection-2026-11-18.md](cluster-inspection-2026-11-18.md) — Bestandsaufnahme: TTL fuer abgeschlossene Jobs in elf CronJobs (#507), DNS-/Garage-Aussetzer 17.11., vmsingle-Aussetzer, Speicher und Ceph.
 - [cluster-inspection-2026-11-21.md](cluster-inspection-2026-11-21.md) — Read-only-Bestandsaufnahme ohne Reparaturbedarf: Alarme 48 h, du gegen kubelet-Metrik, Slots, statische PVs, Backups, Ceph; Traffic-Ueberschreitung prometheus.radiotux.de.
+- [cluster-inspection-2026-11-29.md](cluster-inspection-2026-11-29.md) — Read-only-Bestandsaufnahme: NetBox-Backup-End-WAL nicht archiviert, Alarme, Speicher, Slots, Backups und Ceph.
 - [netbird-cluster-access.md](netbird-cluster-access.md) — Read-only-Clusterzugang ueber den jit-Tenant und Proxy-Policy-Diagnose.
 
 - [inbetriebnahme.md](inbetriebnahme.md) — Go-Live-Checkliste (Blaupause → Produktion),
