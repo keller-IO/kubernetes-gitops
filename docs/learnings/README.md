@@ -10,6 +10,7 @@ Format und Kriterien: siehe AGENTS.md → „Operational Learnings".
 - [Agent-Guardrails](agent-command-guardrails.md) — Agenten arbeiten via GitOps/PR;
   Live-Cluster-Zugriff bleibt read-only und CI blockiert gefaehrliche Automationsmuster.
 - [Alertmanager-Mail durch Rspamd abgewiesen](alertmanager-mail-rspamd-rejection.md) — SMTP-Handshake und gueltige Konfiguration belegen keine Zustellung; langer Standardbetreff und fehlender Klartextteil loesten den Spamfilter aus.
+- [vmalert query bursts can exceed VMSingle's short queue](vmalert-query-queue-429.md) — kurze Queue-Timeouts koennen bei temporaeren Suchspitzen 429-Fehler erzeugen; Fehlerzaehler und VMSingle-Speicher gemeinsam beobachten.
 - [ArgoCD dauerhaft OutOfSync](argocd-dauerhaft-outofsync.md) — nicht Drift, sondern
   vom API-Server/Operator ergaenzte Default-Felder (`volumeMode`, `nodePort`, `caBundle`).
 - [ceph-csi 3.18 crasht auf x86-64-v2-VMs](ceph-csi-x86-64-v3.md) — Images ab v3.18
