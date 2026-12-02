@@ -1,0 +1,31 @@
+{
+  "source_commit": "9a78628196533f7e09301a16f8133f4e9b73b3ca",
+  "source_patches": [
+    {
+      "file": "patches/0001-cross-spawn-7.1.0.patch",
+      "sha256": "cbde82a8f5abd0885b2e009cfaf523d7e5d067129fb5f6ade4002831847d7083"
+    },
+    {
+      "file": "patches/0002-minimatch-11.0.8.patch",
+      "sha256": "88af8d41fc37ed212daf67f0d28f9d6a20e063b492d7769efb9676dfd99d3098"
+    }
+  ],
+  "rust": "docker.io/library/rust:1.99.1-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c",
+  "node": "docker.io/library/node:26.8.1-bookworm@sha256:9f94d34c787165dca03b74e5bf9c3bf90e8de79b19aa3d87fe1fa1694bf75c89",
+  "runtime": "cgr.dev/chainguard/wolfi-base@sha256:37b0731176b66bf79b928f00b7f0c650d18c633a862ac6b131eef58d2072e709",
+  "runtime_packages": {
+    "ca_certificates_bundle": "20261020-r1",
+    "curl": "8.23.0-r5",
+    "libgcc": "16.2.0-r5"
+  },
+  "postgres": "docker.io/library/postgres:18-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35",
+  "trunk": "0.21.14",
+  "trunk_sha256": "f2b4680cd239693a646a2795e4633c625328d7b2a044fbe749fa3a2fe9e7036b",
+  "cargo_deny": "0.19.9",
+  "cargo_deny_sha256": "f1f8eedc2a3ac297c540873f93785d4104b102c0079506b2a6b3221b7ec956af",
+  "wasm_bindgen": "0.2.129",
+  "wasm_bindgen_sha256": "82d12bb940e2d4e72e0d5605387fc1b8ca179044e012b620f0ce4e7440e8320e",
+  "cargo_jobs": 2,
+  "build_memory": "4g",
+  "platform": "linux/amd64"
+}

@@ -21,7 +21,7 @@ Schnellstart-Checkliste (Reihenfolge):
 
 ---
 
-### Ruphish — Zielplattform, lokaler Pilot in Vorbereitung (30.11.2026)
+### Ruphish — Zielplattform, lokaler Pilot in Umsetzung (02.12.2026)
 
 - Nutzerentscheidung: Ruphish statt GoPhish weiter vorbereiten; frische
   PostgreSQL-DB, später CNPG. GoPhish bleibt Rückfalloption, PR #529 unverändert.
@@ -29,7 +29,17 @@ Schnellstart-Checkliste (Reihenfolge):
   Web-/WASM-Assets; `v0.1.0` enthält die späteren Korrekturen noch nicht.
 - [Design](superpowers/specs/2026-11-30-ruphish-pilot-design.md) und
   [konkreter Plan](superpowers/plans/2026-11-30-ruphish-pilot.md) vorbereitet.
-  Build/Pilot noch **nicht** ausgeführt; Planbestätigung steht aus.
+  Plan bestätigt; lokale Umsetzung läuft, Abnahme noch **nicht** abgeschlossen.
+- Früher Build an vollem Datenträger gescheitert. Erneuter Audit am 01.12.
+  durch neuen CRITICAL-Befund im Root-ESLint-Tooling blockiert; gezielter
+  `cross-spawn`-Lockfile-Fix auf 7.1.0 am 02.12. freigegeben, kein Gate-Bypass.
+  Zusätzlicher HIGH-Befund in `minimatch`: Override-/Lockfile-Fix auf 11.0.8
+  ebenfalls am 02.12. freigegeben; Quellgate und UI-/Native-Tests bestanden.
+  Debian12-Runtime-Scan blockiert; Wolfi-Probe derselben Binary mit 43
+  erkannten OS-Paketen ohne Befunde. Frischer vollständiger Build auf
+  gepinnter Wolfi-Runtime bestanden: Cargo, beide npm-Audits und Runtime
+  ohne Befunde; keine PostgreSQL-/Rollout-Abnahme.
+  [Lokales Runbook](runbooks/ruphish-pilot.md).
 - Keine Registry-Veröffentlichung, Kubernetes-Ressourcen, echten Empfänger,
   öffentlichen Domains/Zertifikate oder SMTP-Freigaben angelegt.
 - Offen: lokale Cargo-/npm-/Imageprüfungen, PostgreSQL-TLS/Auth/Klick-/Persistenz-

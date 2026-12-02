@@ -36,6 +36,11 @@ test:
     PYTHONDONTWRITEBYTECODE=1 python3 -m unittest apps/base/litellm/test_network_probe.py
     PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s apps/base/paperless-ngx -p 'test_*.py'
     bash scripts/ops/test-paperless-stabilitaet.sh
+    PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s images/ruphish -p 'test_*.py'
+
+# Pinned local source build and security evidence; never publishes.
+ruphish-build OUTPUT_DIRECTORY:
+    bash scripts/ops/build-ruphish-pilot.sh {{quote(OUTPUT_DIRECTORY)}}
 
 # Encrypt a single secret in place.
 encrypt FILE:

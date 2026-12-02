@@ -23,6 +23,16 @@ Der Pilot hat ausschließlich synthetische Daten und eine formularfreie Seite.
 
 ## Konkrete Buildgrundlage
 
+**Freigegebene Ergänzungen vom 02.12.2026:** Auf dem unten gepinnten Commit
+werden ausschließlich die dokumentierten Root-npm-Patches für
+`cross-spawn` 7.0.6 → 7.1.0 und den bestehenden ESLint-Override samt
+Lockfile für `minimatch` 11.0.1 → 11.0.8 angewendet
+([Details](../../../images/ruphish/patches/README.md)).
+Sie beheben GHSA-ghv9-86vm-4v8m, GHSA-cf2h-pxjq-68xw und
+GHSA-c859-jr93-m5j4 ohne neue Advisory-Ausnahme.
+Patch-SHA256 und geänderte Lockfile-SHA256 gehören zur Artefaktidentität;
+alle übrigen Lockfiles und der Quellcommit bleiben unverändert.
+
 Quelle: `https://github.com/srothgan/ruphish.git`, Commit
 `9a78628196533f7e09301a16f8133f4e9b73b3ca`.
 GitHub-Compare bestätigt den Merge von PR #98
