@@ -456,6 +456,13 @@ zusätzlich u. a. einen Passwort-Auth-Bypass für inaktive Konten und lässt
 v4.7.6 ändert sich nichts unter `db/` (GitHub-Compare geprüft); für Docker
 genügt laut Release Notes ein Neustart. Die Hooks laufen trotzdem (No-op).
 
+**Update 02.12.2026:** 4.7.7 behebt eine Umgehung der LD-Signature-Prüfung
+(GHSA-5j82-r5fw-73xp). Dazu kommen drei Fehlerkorrekturen (Collections
+gesperrter Konten in der REST-API, Trend-FASPs bei nicht öffentlichen Posts,
+Profilfelder mit einzelnem `attachment`-Objekt). Zwischen v4.7.6 und v4.7.7
+ändert sich nichts unter `db/` (GitHub-Compare geprüft); für Docker genügt laut
+Release Notes ein Neustart. Die Hooks laufen trotzdem (No-op).
+
 **Stand 23.10.2026:** 4.6.9 läuft seit 09:03Z (#338). Backup davor:
 `mastodon-pg-pre-4-6-20261022`, PITR-Ziel 2026-10-23T08:49:37Z. Beim
 PreSync-Hook fiel die Seite fünf Minuten aus
