@@ -42,6 +42,10 @@ test:
 ruphish-build OUTPUT_DIRECTORY:
     bash scripts/ops/build-ruphish-pilot.sh {{quote(OUTPUT_DIRECTORY)}}
 
+# Internal isolated PostgreSQL acceptance; consumes a verified local artifact.
+ruphish-pilot OUTPUT_DIRECTORY ARTIFACT_JSON:
+    bash scripts/ops/test-ruphish-pilot.sh {{quote(OUTPUT_DIRECTORY)}} {{quote(ARTIFACT_JSON)}}
+
 # Encrypt a single secret in place.
 encrypt FILE:
     sops --encrypt --in-place {{FILE}}

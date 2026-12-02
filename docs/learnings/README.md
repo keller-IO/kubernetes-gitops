@@ -3,6 +3,10 @@
 Destillierte Erkenntnisse aus Operationen, die nicht beim ersten Versuch funktioniert haben.
 Format und Kriterien: siehe AGENTS.md → „Operational Learnings".
 
+- [Ruphish: Quellbuild und lokaler Pilot](ruphish-source-build-and-local-pilot.md) —
+  getrennte Cargo/npm/OS-Abdeckung, nachvollziehbare Sicherheits-Patches,
+  minimale geprüfte Runtime und Run-Label-sicheres Cleanup bei Abbruch.
+
 - [Talos: sichere Drains und Homelab-Learnings](talos-upgrade-drain-safety.md) —
   SUC ohne Self-Block, echte Recovery-Pausen, CNPG-/Webhook-Gates und getrennte
   Aktivierung nach Cluster-Abnahme.

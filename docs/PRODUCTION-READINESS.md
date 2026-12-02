@@ -38,12 +38,17 @@ Schnellstart-Checkliste (Reihenfolge):
   Debian12-Runtime-Scan blockiert; Wolfi-Probe derselben Binary mit 43
   erkannten OS-Paketen ohne Befunde. Frischer vollständiger Build auf
   gepinnter Wolfi-Runtime bestanden: Cargo, beide npm-Audits und Runtime
-  ohne Befunde; keine PostgreSQL-/Rollout-Abnahme.
+  ohne Befunde. Lokaler PostgreSQL-Pilot zweimal 9/9 bestanden, einschließlich
+  negativem TLS/Auth, Passwortwechsel/CSRF, synthetischem Klick/CSV,
+  SIGTERM/Containerersetzung und versionsgebundenem Restore. Normales
+  Full-DDL-`pg_restore` scheitert an striktem CHECK-Textvergleich; der
+  bestandene Ablauf bootstrappt die gleiche Versions-Schemaform vor dem
+  Datenimport. Unabhängiges Review steht aus; keine Cluster-/Rollout-Freigabe.
   [Lokales Runbook](runbooks/ruphish-pilot.md).
 - Keine Registry-Veröffentlichung, Kubernetes-Ressourcen, echten Empfänger,
   öffentlichen Domains/Zertifikate oder SMTP-Freigaben angelegt.
-- Offen: lokale Cargo-/npm-/Imageprüfungen, PostgreSQL-TLS/Auth/Klick-/Persistenz-
-  und Restore-Abnahme. Später separat: CNPG/Garage, GitOps/CI/Review/Rollout.
+- Offen: finales Branch-Review. Später separat: CNPG/Garage, tatsächliche
+  Cluster-Netzisolation, Registry-Push, GitOps/CI/Rollout und Kampagnenfreigabe.
 
 ## 1. Bootstrap & Talos
 
