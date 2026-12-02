@@ -4,7 +4,8 @@
 
 Der gepinnte Quellbuild ist am 02.12.2026 lokal bestanden. **Noch keine
 Rollout-Freigabe.** Der lokale PostgreSQL-Pilot bestand zweimal alle neun
-Laufzeitprüfungen; unabhängiges Branch-Review bleibt vor Abschluss offen.
+Laufzeitprüfungen. Unabhängiges Branch-Review: keine kritischen oder wichtigen
+Findings; lokaler Pilot-Umfang freigegeben, kein Merge ausgeführt.
 Der erste vollständige Versuch scheiterte beim nativen Rust-Build an
 `No space left on device`; am 30.11.2026 waren nur 2,7 GiB auf dem
 Podman-/Root-Dateisystem frei. Zuvor bestanden Source-Abhängigkeitsgate
@@ -164,3 +165,18 @@ erneut abzunehmen. [Mechanismus und Regressionen](../learnings/ruphish-source-bu
 
 CNPG-/Garage-Backups, Cluster-Netzwerkisolation, Registry-Push und Rollout
 sind spätere, separat freizugebende Schritte.
+
+## Review und verbleibende Grenzen
+
+Ein nichtblockierender Review-Punkt bleibt bewusst offen: Die CSV-Abnahme
+verlangt synthetischen Empfänger und UTC-Zeit, korreliert die Exportzeile aber
+noch nicht ausdrücklich über Event-ID/-Typ mit dem separat per API bewiesenen
+Klick. Vor einer produktiven Reporting-Abnahme diesen Test verschärfen.
+
+Nicht als abgenommen dargestellt: reale Browser-E2E, ignorierte zusätzliche
+Upstream-DB-Fixtures, bitidentische Rebuilds, andere Architekturen,
+SIGKILL/Stromausfall und konkurrierende Schreiber desselben Ausgabeordners.
+Pro Lauf genau einen Schreiber und einen neuen Ergebnisordner verwenden.
+Auch die GoPhish-Rückfalloption wurde nicht erneut getestet.
+Das Review hat die erhaltenen Build-/Laufzeit-/Validierungsbelege geprüft,
+die langen Läufe aber nicht selbst wiederholt.

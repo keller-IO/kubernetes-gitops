@@ -43,12 +43,15 @@ Schnellstart-Checkliste (Reihenfolge):
   SIGTERM/Containerersetzung und versionsgebundenem Restore. Normales
   Full-DDL-`pg_restore` scheitert an striktem CHECK-Textvergleich; der
   bestandene Ablauf bootstrappt die gleiche Versions-Schemaform vor dem
-  Datenimport. Unabhängiges Review steht aus; keine Cluster-/Rollout-Freigabe.
+  Datenimport. Unabhängiges Review ohne kritische/wichtige Findings;
+  CSV-Event-Korrelation als Minor offen. Keine Cluster-/Rollout-Freigabe.
   [Lokales Runbook](runbooks/ruphish-pilot.md).
 - Keine Registry-Veröffentlichung, Kubernetes-Ressourcen, echten Empfänger,
   öffentlichen Domains/Zertifikate oder SMTP-Freigaben angelegt.
-- Offen: finales Branch-Review. Später separat: CNPG/Garage, tatsächliche
-  Cluster-Netzisolation, Registry-Push, GitOps/CI/Rollout und Kampagnenfreigabe.
+- Offen: CSV-Testschärfung und reale Browser-E2E vor produktiver Abnahme.
+  Später separat: CNPG/Garage, tatsächliche Cluster-Netzisolation,
+  Registry-Push/Signierung, Retention/Dimensionierung, GitOps/CI/Rollout
+  und Kampagnenfreigabe.
 
 ## 1. Bootstrap & Talos
 
