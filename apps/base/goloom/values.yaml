@@ -22,7 +22,10 @@ config:
   appEnv: production
   logLevel: info
   logFormat: json
-  mcpEnabled: false
+  # MCP-Endpunkt /mcp (Streamable HTTP), oeffentlich erreichbar. Goloom verlangt
+  # dort ein API-Token (Bearer, mindestens Scope read), sonst 401.
+  # Bei false antwortet unter /mcp die Web-UI (GET 200 HTML, POST 404).
+  mcpEnabled: true
 secret:
   create: false
   existingSecret: goloom-secrets
