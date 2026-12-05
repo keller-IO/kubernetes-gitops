@@ -57,9 +57,21 @@ Chat-Modelle, eine Request-Policy fuer Chat-Felder, ein Master-Key.
   Dokument, geschaetzt 750 bis 1000 fuer den Erstaufbau. Bei 429 bricht der
   Index-Task ab und setzt beim naechsten Lauf bei den fehlenden Dokumenten fort.
   Den Erstaufbau deshalb nachts starten; Hermes weicht bei 429 auf Codex aus.
-- **Nicht live gegen SAIA geprueft:** Dass SAIA `encoding_format: base64`
-  annimmt, das der OpenAI-Client von llama-index sendet, ist nur gegen einen
-  Stub getestet. Erste echte Anfrage nach dem Rollout aus dem Paperless-Pod.
+  **Gemessen 05.12.2026:** Ein manueller `document_llmindex rebuild` tagsueber
+  (09:07-09:21 MEZ) schaffte 296 von 822 Dokumenten (1857 Chunks,
+  ~6 je Dokument), dann brach er am Stundenlimit ab (`user hourly request limit
+  reached (400 of 400)`). Davor 171 Ablehnungen am 10-s-Limit, die der
+  llama-index-Client selbst wiederholt. Embeddings belasten also dasselbe
+  Konto-Kontingent wie Hermes. Der naechtliche Task (02:10,
+  `PAPERLESS_LLM_INDEX_TASK_CRON`) laeuft mit `rebuild=False` und ueberspringt
+  Dokumente mit unveraendertem `modified`, setzt also fort. Einen
+  Rebuild nie tagsueber starten; er beginnt bei null.
+- **Live gegen SAIA geprueft (05.12.2026):** `get_text_embedding` aus dem
+  Paperless-Pod (3.5.1) ueber den Gateway liefert 2560 Dimensionen in 1,6 s;
+  `encoding_format: base64` wird angenommen.
+- **Paperless 3.5:** `PAPERLESS_AI_LLM_ALLOW_INTERNAL_ENDPOINTS` (Standard
+  `true`) prueft nur in der UI gesetzte Endpunkte; der Gateway-Endpunkt aus der
+  Umgebung ist davon nicht betroffen.
 - **Unverschluesselt im Cluster:** Paperless -> Gateway laeuft ueber HTTP im
   Pod-Netz, wie schon der Weg Ingress -> Gateway.
 - Paperless zeigt mit aktivem Index auch die Chat-Schaltflaeche; ohne
