@@ -87,6 +87,10 @@ metadata:
   namespace: paperless-ngx
 spec:
   schedule: "*/15 * * * *"
+  # Ausdruecklich false: ArgoCD setzt ein nur live gesetztes suspend nicht zurueck
+  # (03.12.2026 fuer die NAS-Abschaltung per kubectl patch pausiert, blieb trotz
+  # Synced pausiert). Zum Pausieren hier true setzen, nicht per kubectl.
+  suspend: false
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3
@@ -103,7 +107,7 @@ spec:
             - name: watchdog
               # Dasselbe Image wie die App: bringt python3 und psycopg schon mit,
               # liegt auf den Nodes bereits im Cache.
-              image: ghcr.io/paperless-ngx/paperless-ngx:3.4.2
+              image: ghcr.io/paperless-ngx/paperless-ngx:3.5.1
               # /init (s6) NICHT durchlaufen — wir wollen nur das Skript.
               command: [python3, /opt/watchdog/watchdog.py]
               env:

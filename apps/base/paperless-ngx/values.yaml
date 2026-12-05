@@ -2,7 +2,10 @@ image:
   # 3.x seit 13.11.2026 (Runbook docs/runbooks/paperless-v3-upgrade.md). Ein
   # Downgrade auf 2.x per Tag ist nach der Migration kein gueltiger Rollback.
   # watchdog.yaml und offsite-backup.yaml nutzen dasselbe Image: mitziehen.
-  tag: 3.4.2 # renovate: image=ghcr.io/paperless-ngx/paperless-ngx
+  # 3.5: Mit PAPERLESS_URL akzeptiert Paperless nur noch dessen Hostnamen und
+  # localhost (ALLOWED_HOSTS). Alle Clients nutzen paperless.savar.de, die Probes
+  # pruefen nur TCP; wer Paperless ueber einen anderen Namen anspricht, bekommt 400.
+  tag: 3.5.1 # renovate: image=ghcr.io/paperless-ngx/paperless-ngx
 env:
   PAPERLESS_URL: https://paperless.jit.services
   PAPERLESS_DBENGINE: postgresql
