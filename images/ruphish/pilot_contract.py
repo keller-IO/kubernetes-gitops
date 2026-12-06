@@ -17,7 +17,7 @@ import tempfile
 import time
 import uuid
 
-from check_reports import check_reports
+from check_reports import check_browser_tools, check_reports
 
 RECIPE = Path(__file__).resolve().parent
 LABEL = "io.keller.ruphish-pilot"
@@ -30,7 +30,15 @@ REQUIRED_TESTS = (
     "test_click_only_events_without_mailer",
     "test_replacement_preserves_postgres_state",
     "test_restore_into_new_database",
+    "test_browser_admin_ui_flow",
     "test_logs_do_not_contain_secrets",
+)
+BROWSER_STEPS = (
+    "bootstrap_login_requires_password_change", "password_changed_in_ui",
+    "domain_created", "group_created", "template_created", "page_created",
+    "sending_profile_created", "campaign_reviewed_without_tracking_or_mailer",
+    "campaign_launched_without_delivery", "bootstrap_password_rejected",
+    "changed_password_login",
 )
 
 
@@ -49,6 +57,48 @@ def validate_artifact(path):
     if errors:
         raise ValueError("; ".join(errors))
     return bundle
+
+
+def validate_browser_tools(path):
+    try:
+        bundle = json.loads(Path(path).read_text())
+    except (OSError, ValueError) as error:
+        raise ValueError("Unreadable browser tools JSON") from error
+    errors = check_browser_tools(bundle)
+    if isinstance(bundle, dict) and bundle.get("gates_passed") is not True:
+        errors.append("Browser tools have not passed their gate")
+    if errors:
+        raise ValueError("; ".join(errors))
+    return bundle
+
+
+def browser_report_errors(report):
+    """A browser run passes only with every step, no errors and no unexpected HTTP failure."""
+    if not isinstance(report, dict):
+        return ["Browser produced no report"]
+    errors = []
+    if report.get("error"):
+        errors.append("Browser flow failed: " + str(report["error"]))
+    if tuple(report.get("steps", ())) != BROWSER_STEPS:
+        errors.append("Browser steps missing or out of order")
+    for key in ("page_errors", "console_errors", "csp_violations", "failed_requests",
+                "external_requests"):
+        if report.get(key) != []:
+            errors.append(f"Browser {key}: {str(report.get(key))[:300]}")
+    http = report.get("http_errors")
+    if not isinstance(http, list):
+        errors.append("Browser HTTP observations missing")
+    else:
+        # Only the deliberately wrong bootstrap login may be refused.
+        unexpected = [entry for entry in http if not (
+            isinstance(entry, dict) and entry.get("phase") == "bootstrap_password_rejected"
+            and entry.get("method") == "POST" and entry.get("path") == "/auth/login"
+            and entry.get("status") in (400, 401, 403))]
+        if unexpected:
+            errors.append(f"Unexpected browser HTTP errors: {str(unexpected)[:300]}")
+    if type(report.get("campaign_id")) is not int or report["campaign_id"] < 1:
+        errors.append("Browser did not report a launched campaign")
+    return errors
 
 
 def check_results(results):
@@ -189,12 +239,13 @@ class CurlSession:
 
 
 class LocalLab:
-    def __init__(self, bundle):
-        self.bundle = bundle
+    def __init__(self, bundle, browser=None):
+        self.bundle, self.browser = bundle, browser
         self.run_id = uuid.uuid4().hex
         self.name = "ruphish-" + self.run_id
         self.resources, self.removed, self.logs, self.apps = [], set(), {}, []
         self.metrics = []
+        self.browser_report = None
         self.schema_diagnostics = {}
         self.directory = tempfile.TemporaryDirectory(prefix=self.name + "-", dir="/tmp/opencode")
         self.root = Path(self.directory.name)
@@ -322,7 +373,7 @@ class LocalLab:
                 os.chmod(path, 0o600)
 
     def sql(self, statement, database="postgres"):
-        insist(database in ("postgres", "ruphish", "restored"), "Unknown fixture DB")
+        insist(database in ("postgres", "ruphish", "restored", "browser"), "Unknown fixture DB")
         return self.command(["exec", "-i", self.db, "psql", "-U", "postgres", "-d",
                              database, "-v", "ON_ERROR_STOP=1", "-Atq"],
                             payload=(statement + "\n").encode()).stdout.decode().strip()
@@ -472,6 +523,10 @@ class LocalLab:
                 identities = self.command(
                     [*arguments, "--filter", f"label={LABEL}={self.run_id}"]
                 ).stdout.decode().split()
+                if kind == "container":
+                    # Containers joined to another one's network namespace go first.
+                    identities.sort(key=lambda identity: not self.inspect(
+                        "container", identity)["HostConfig"]["NetworkMode"].startswith("container:"))
                 for identity in identities:
                     self.remove(kind, identity)
             except (ValueError, RuntimeError, subprocess.SubprocessError) as error:
@@ -685,6 +740,67 @@ class PilotAcceptance:
         self.lab.measure(restored)
         self.lab.stop_app(restored)
 
+    def test_browser_admin_ui_flow(self):
+        # Own fresh database and app: the API cases keep their bootstrap state.
+        self.lab.sql("CREATE DATABASE browser OWNER ruphish ENCODING 'UTF8';")
+        app = self.lab.start_app("browser", database="browser")
+        self.lab.wait_ready(app)
+        secrets_dir = self.lab.root / "browser"
+        for name in ("bootstrap", "changed"):
+            self.lab.secret_file(f"browser/{name}", self.lab.passwords[name])
+        result = self.lab.command([
+            "run", "--rm", "--name", self.lab.name + "-playwright",
+            "--label", f"{LABEL}={self.lab.run_id}", "--network", f"container:{app}",
+            # Joining the app's netns needs its user namespace too; UID 10001 reads our 0600 files.
+            "--userns", f"container:{app}", "--user", "10001:10001",
+            "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+            "--memory", "2g", "--cpus", "2", "--pids-limit", "512",
+            "--tmpfs", "/tmp:rw,nosuid,size=512m,mode=1777", "--env", "HOME=/tmp",
+            "--volume", f"{RECIPE / 'browser_flow.mjs'}:/e2e/flow.mjs:ro,Z",
+            "--volume", f"{secrets_dir}:/secrets:ro,Z",
+            "--workdir", "/opt/e2e", self.lab.browser["image_id"], "node", "/e2e/flow.mjs",
+        ], check=False, timeout=300)
+        output = result.stdout + result.stderr
+        insist(not any(value.encode() in output for value in self.lab.passwords.values()),
+                "A secret appeared in browser output")
+        lines = result.stdout.decode(errors="replace").strip().splitlines()
+        try:
+            report = json.loads(lines[-1]) if lines else None
+        except ValueError:
+            report = None
+        self.lab.browser_report = report
+        errors = browser_report_errors(report)
+        if report is None:
+            errors.append(redact(result.stderr.decode(errors="replace"),
+                                 self.lab.passwords.values())[-800:])
+        insist(not errors and result.returncode == 0, "; ".join(errors) or "Browser exited non-zero")
+        # Independent check of what the UI claimed, via API and database.
+        api = CurlSession(self.lab, app)
+        api.session()
+        status, _, _ = api.request("POST", "/auth/login", form={
+            "username": "admin", "password": self.lab.passwords["bootstrap"],
+            "csrf_token": api.session()["csrf_token"]})
+        insist(status != 200, "Bootstrap password still accepted after UI change")
+        api.login(self.lab.passwords["changed"])
+        insist(api.session()["user"]["password_change_required"] is False, "UI reset not persisted")
+        names = {"domains": "UI local pilot only", "groups": "synthetic-ui-group",
+                 "templates": "UI pilot text", "pages": "UI form-free page",
+                 "smtp": "UI disabled local discard"}
+        for family, name in names.items():
+            insist(any(item.get("name") == name for item in api.json("GET", f"/api/{family}/")),
+                   f"UI-created {family} resource missing")
+        campaign = report["campaign_id"]
+        results = api.json("GET", f"/api/campaigns/{campaign}/results")
+        insist(results["track_opens"] is False, "UI campaign tracks opens")
+        kinds = {event["kind"].get("value") for event in results["events"]}
+        insist(not kinds & {"email_sent", "email_opened", "email_error"},
+               "UI campaign delivered or tracked mail")
+        sent = self.lab.sql("SELECT count(*) FROM ruphish.events WHERE kind IN "
+                            "('email_sent','email_opened','email_error');", database="browser")
+        insist(sent == "0", "Delivery events in browser database")
+        self.lab.measure(app)
+        self.lab.stop_app(app)
+
     def test_logs_do_not_contain_secrets(self):
         self.lab.check_logs()
 
@@ -693,17 +809,19 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("artifact")
     parser.add_argument("output")
+    parser.add_argument("browser_tools")
     parser.add_argument("--abort-after-start", action="store_true")
     args = parser.parse_args()
     try:
         bundle = validate_artifact(args.artifact)
+        browser = validate_browser_tools(args.browser_tools)
     except ValueError as error:
         parser.exit(2, f"Artifact rejected: {error}\n")
     output = Path(args.output)
     if output.is_symlink() or (output.exists() and any(output.iterdir())):
         parser.exit(2, "Pilot output must be a fresh empty directory\n")
     output.mkdir(mode=0o700, parents=True, exist_ok=True)
-    lab = LocalLab(bundle)
+    lab = LocalLab(bundle, browser)
     results = {}
     failure = None
 
@@ -734,7 +852,7 @@ def main():
         # No successful report is ever written for partial/aborted runs.
         (output / "failure.json").write_text(json.dumps({
             "passed": False, "error": failure, "tests": results,
-            "schema_diagnostics": lab.schema_diagnostics,
+            "schema_diagnostics": lab.schema_diagnostics, "browser_report": lab.browser_report,
             "run_id": lab.run_id, "own_resources_cleaned": lab.closed,
         }, indent=2) + "\n")
         parser.exit(1, failure + "\n")
@@ -743,6 +861,7 @@ def main():
         "source_commit": bundle["source_commit"], "source_patches": bundle["source_patches"],
         "postgres": bundle["inputs"]["postgres"], "resources": lab.metrics,
         "own_resources_cleaned": True, "external_sends": 0, "published": False,
+        "browser_image_id": browser["image_id"], "browser_steps": list(BROWSER_STEPS),
     }
     (output / "pilot.json").write_text(json.dumps(report, indent=2) + "\n")
     print("All local PostgreSQL pilot cases passed; own resources cleaned.")

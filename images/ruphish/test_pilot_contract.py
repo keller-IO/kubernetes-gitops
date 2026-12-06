@@ -58,6 +58,7 @@ class PilotContractTests(unittest.TestCase):
             "test_click_only_events_without_mailer",
             "test_replacement_preserves_postgres_state",
             "test_restore_into_new_database",
+            "test_browser_admin_ui_flow",
             "test_logs_do_not_contain_secrets",
         }
         self.assertEqual(names, set(implementation.REQUIRED_TESTS))
@@ -109,13 +110,54 @@ class PilotContractTests(unittest.TestCase):
         self.assertFalse(implementation.export_matches_clicks([row, row], [click]))
         self.assertFalse(implementation.export_matches_clicks([], []))
 
+    def test_browser_report_requires_every_step_and_no_browser_errors(self):
+        implementation = self.implementation()
+
+        def clean():
+            return {"steps": list(implementation.BROWSER_STEPS), "error": None, "campaign_id": 1,
+                    "page_errors": [], "console_errors": [], "csp_violations": [],
+                    "failed_requests": [], "external_requests": [],
+                    "http_errors": [{"phase": "bootstrap_password_rejected", "status": 401,
+                                     "method": "POST", "path": "/auth/login"}]}
+
+        self.assertEqual([], implementation.browser_report_errors(clean()))
+        defects = {
+            "no_report": None,
+            "error": {"error": "password_changed_in_ui: timeout"},
+            "missing_step": {"steps": list(implementation.BROWSER_STEPS)[:-1]},
+            "page_error": {"page_errors": ["boom"]},
+            "console_error": {"console_errors": ["CSP violation: script-src"]},
+            "csp": {"csp_violations": ["http://127.0.0.1:3333/"]},
+            "failed_request": {"failed_requests": ["/assets/app.wasm net::ERR_FAILED"]},
+            "external": {"external_requests": ["https://cdn.example"]},
+            "missing_key": {"page_errors": None},
+            "http_elsewhere": {"http_errors": [{"phase": "group_created", "status": 500,
+                                                "method": "POST", "path": "/api/groups/"}]},
+            "no_campaign": {"campaign_id": None},
+        }
+        for name, change in defects.items():
+            with self.subTest(defect=name):
+                report = None if change is None else {**clean(), **change}
+                self.assertTrue(implementation.browser_report_errors(report))
+
+    def test_unverified_browser_tools_rejected(self):
+        implementation = self.implementation()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "browser-tools.json"
+            for content in ("{", "[]", json.dumps({"schema": 1, "gates_passed": True})):
+                with self.subTest(content=content):
+                    path.write_text(content)
+                    with self.assertRaises(ValueError):
+                        implementation.validate_browser_tools(path)
+
     def test_cli_malformed_artifact_has_no_success(self):
         implementation = self.implementation()
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "artifact.json"
             path.write_text("{")
             result = subprocess.run(
-                [sys.executable, implementation.__file__, str(path), str(Path(directory) / "out")],
+                [sys.executable, implementation.__file__, str(path), str(Path(directory) / "out"),
+                 str(Path(directory) / "browser-tools.json")],
                 capture_output=True, text=True, check=False,
             )
             self.assertNotEqual(0, result.returncode)

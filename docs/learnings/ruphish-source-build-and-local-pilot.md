@@ -47,6 +47,21 @@ unveränderten Pins (`cross-spawn` 7.1.0 HIGH, `pin-project-lite` 0.2.17
 gezogen). Ein bestandener Build gilt also nur zum Prüfzeitpunkt; Belege
 müssen persistent liegen, und ein Neubau braucht Zeit für neue Freigaben.
 
+## Browser im App-Namespace (06.12.2026)
+
+- Ein Container mit eigener `--userns keep-id:…`-Zuordnung kann nicht per
+  `--network container:<app>` dem Netz einer App mit anderer Zuordnung
+  beitreten: runc scheitert beim `sysfs`-Mount (`operation not permitted`).
+  Der Browser teilt deshalb auch den User-Namespace (`--userns container:<app>`)
+  und läuft als UID 10001, die auch die 0600-Secretdateien lesen darf.
+- Ein im fremden Netz-Namespace hängender Container blockiert das Entfernen
+  der App. Cleanup entfernt beigetretene Container daher zuerst.
+- Chromium protokolliert jede HTTP-Antwort ≥ 400 zusätzlich als Console-Error.
+  Erwartete Fehlantworten werden nur über `http_errors` mit Phase und Pfad
+  zugelassen; die doppelte Console-Zeile wird ignoriert.
+- Die Kampagnen-UI hat „Track email opens“ standardmäßig **an**. Der Fall wählt
+  es ab und prüft das Ergebnis unabhängig per API.
+
 ## PostgreSQL-18-Restore: gleiche Bedeutung, andere CHECK-Darstellung
 
 Ein normaler Full-DDL-Restore wurde von Ruphish als „Storage schema is
@@ -84,6 +99,9 @@ Die folgenden Regressionen sind Teil von `just test` und damit `just validate`:
   Quellpatch.
 - `test_nonempty_destination_is_preserved_and_rejected_before_fetch`:
   alte Belege nicht durch einen fehlgeschlagenen neuen Lauf ersetzen.
+- `test_browser_report_requires_every_step_and_no_browser_errors` und
+  `test_browser_tools_gate_npm_but_only_record_os_findings`: Browserfall
+  nur mit allen Schritten, ohne Fehler und mit gegatetem npm-Audit.
 - `test_tmpfs_destination_is_rejected_before_fetch`: kein Build-Ergebnis
   auf tmpfs, das einen Reboot nicht überlebt.
 - `test_csv_export_correlates_with_api_click_events`: CSV-Export muss jeden

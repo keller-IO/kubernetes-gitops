@@ -135,12 +135,14 @@ erzwungener Passwortwechsel, CSRF-/Negativtests, synthetische Klicks bei
 deaktiviertem Öffnungstracking/Mailer, SIGTERM/Containerersetzung und Restore
 in eine neue DB. Kein SQLite-Fallback, keine externen Versandziele.
 
-Nachbau mit dem verifizierten Artefakt:
+Nachbau mit dem verifizierten Artefakt und den Browser-Werkzeugen
+(siehe [Browser-E2E](#browser-e2e)):
 
 ```bash
 nix develop --command just ruphish-pilot \
   ~/ruphish-evidence/DATUM-pilot-N \
-  ~/ruphish-evidence/20261206-build2/artifact.json
+  ~/ruphish-evidence/20261206-build2/artifact.json \
+  ~/ruphish-evidence/20261206-browser-tools/browser-tools.json
 ```
 
 Bestandene Läufe am 02.12. (Belege verloren) und am 06.12. mit verschärfter
@@ -151,8 +153,52 @@ Inventur war danach für Container, Volumes und Netze leer. Eigene gelabelte
 Ressourcen werden auch bei unterbrochener Registrierung erneut entdeckt;
 die separate Cleanup-Abnahme bewahrt eine Volume mit fremdem Run-Label.
 
-Gemessene App-cgroup-Spitzen: etwa 25–48 MiB bei 512 MiB Limit. Das sind
-synthetische Kleinstlastwerte, **keine Produktionsdimensionierung**.
+Gemessene App-cgroup-Spitzen: etwa 25–48 MiB bei 512 MiB Limit, 68–88 MiB
+für die vom Browser bediente Instanz. Das sind synthetische Kleinstlastwerte,
+**keine Produktionsdimensionierung**.
+
+## Browser-E2E
+
+Seit 06.12.2026 zehnter Pflichtfall `test_browser_admin_ui_flow`
+([Plan](../superpowers/plans/2026-12-06-ruphish-browser-e2e.md)). Zweimal
+bestanden: `~/ruphish-evidence/20261206-pilot-browser-1/pilot.json` und
+`...-2/pilot.json`, je 10/10 Fälle und 11/11 Browser-Schritte.
+
+Headless Chromium (Playwright 1.64.1 aus dem Upstream-Lockfile
+`assets/website-demo`) läuft im Netz- **und** User-Namespace einer eigenen
+App-Instanz mit frischer Datenbank: keine Hostports, keine Default-Route,
+UID 10001, read-only, ohne Capabilities. Über die echte UI:
+
+1. Bootstrap-Login landet beim Passwortwechsel; direkter Aufruf von
+   `/campaigns` ebenfalls.
+2. Neues Passwort setzen, danach Dashboard.
+3. Domain, Gruppe mit `synthetic@example.test`, Template, formularfreie Seite
+   und Versandprofil `127.0.0.1:9` anlegen.
+4. Kampagnen-Assistent: Öffnungstracking ausdrücklich abwählen (UI-Standard
+   ist **an**), Review zeigt „Not tracked“ und deaktivierten Mailer; Start.
+5. Neuer Browser-Kontext: Bootstrap-Passwort abgewiesen, neues Passwort gilt.
+
+Fehlschlag bei jedem Seitenfehler, Console-Error, CSP-Verstoß,
+abgebrochenem Request, externem Request oder HTTP ≥ 400 außer dem
+absichtlich falschen Login. Danach prüft das Harness unabhängig per API und
+Datenbank: Bootstrap-Passwort ungültig, alle Objekte vorhanden,
+`track_opens=false`, keine Sende-/Öffnungs-/Fehlerereignisse.
+
+Werkzeug-Image einmalig vorbereiten (benötigt Netzwerk, etwa 2 GB):
+
+```bash
+nix develop --command just ruphish-browser-tools ~/ruphish-evidence/DATUM-browser-tools
+```
+
+Prüft den Upstream-Lockfile-Hash, baut aus dem per Digest gepinnten
+Playwright-Image und gatet `npm audit` (HIGH/CRITICAL blockiert; Stand 06.12.:
+0 Befunde). Der Trivy-Bericht des Ubuntu-24.04-Images wird nur erfasst,
+nicht gegatet (Freigabe 06.12.: reines Testwerkzeug, nie ausgeliefert,
+läuft nur isoliert mit Wegwerfdaten): 30 HIGH, 1068 MEDIUM, 64 LOW, 0 CRITICAL.
+Belege: `~/ruphish-evidence/20261206-browser-tools`.
+
+Die Selektoren nutzen Rollen und Labels der englischen UI; sie sind upstream
+kein zugesicherter Vertrag und bei einem Versionswechsel zu prüfen.
 
 ### Versionsgebundener Restore
 
@@ -186,7 +232,8 @@ bewiesene Klick muss genau einer Exportzeile mit gleicher Event-ID,
 Empfänger-ID, E-Mail, UTC-Zeit und Typ `Clicked Link` entsprechen; geprüft
 nach Erstlauf, Containerersetzung und Restore.
 
-Nicht als abgenommen dargestellt: reale Browser-E2E, ignorierte zusätzliche
+Nicht als abgenommen dargestellt: andere Browser als Chromium, Klickpfad und
+Ergebnisansicht im Browser (per API abgedeckt), ignorierte zusätzliche
 Upstream-DB-Fixtures, bitidentische Rebuilds, andere Architekturen,
 SIGKILL/Stromausfall und konkurrierende Schreiber desselben Ausgabeordners.
 Pro Lauf genau einen Schreiber und einen neuen Ergebnisordner verwenden.

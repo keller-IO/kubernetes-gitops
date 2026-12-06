@@ -8,6 +8,7 @@ import sys
 
 SOURCE = Path(__file__).with_name("source-ref.txt").read_text().strip()
 PATCHES = json.loads(Path(__file__).with_name("inputs.json").read_text())["source_patches"]
+BROWSER = json.loads(Path(__file__).with_name("browser-inputs.json").read_text())
 HEX = re.compile(r"[a-f0-9]{64}")
 IMAGE_ID = re.compile(r"sha256:[a-f0-9]{64}")
 
@@ -30,6 +31,35 @@ def _header(bundle):
         errors.append("Missing report inventory")
     if not isinstance(bundle.get("lock_sha256"), dict):
         errors.append("Missing lockfile identity")
+    return errors
+
+
+def _npm_errors(name, report, status):
+    errors = []
+    data = report.get("data")
+    if not isinstance(data, dict) or data.get("auditReportVersion") != 2 or "error" in data:
+        errors.append(f"{name}: invalid npm audit")
+        return errors
+    metadata = data.get("metadata")
+    if not isinstance(metadata, dict):
+        errors.append(f"{name}: missing npm metadata")
+        return errors
+    dependencies = metadata.get("dependencies", {})
+    if not isinstance(dependencies, dict) or not _integer(dependencies.get("total"), 1):
+        errors.append(f"{name}: no dependency coverage")
+    counts = metadata.get("vulnerabilities")
+    if not isinstance(counts, dict) or any(
+        not _integer(counts.get(key))
+        for key in ("info", "low", "moderate", "high", "critical", "total")
+    ):
+        errors.append(f"{name}: invalid vulnerability counts")
+        return errors
+    if counts["high"] or counts["critical"]:
+        errors.append(f"{name}: HIGH/CRITICAL dependencies")
+    if counts["total"] != sum(counts[key] for key in ("info", "low", "moderate", "high", "critical")):
+        errors.append(f"{name}: inconsistent vulnerability counts")
+    if status not in (0, 1) or (status == 1 and counts["total"] == 0):
+        errors.append(f"{name}: audit tool failure")
     return errors
 
 
@@ -74,30 +104,7 @@ def check_sources(bundle):
             ):
                 errors.append("cargo: error diagnostic")
             continue
-        data = report.get("data")
-        if not isinstance(data, dict) or data.get("auditReportVersion") != 2 or "error" in data:
-            errors.append(f"{name}: invalid npm audit")
-            continue
-        metadata = data.get("metadata")
-        if not isinstance(metadata, dict):
-            errors.append(f"{name}: missing npm metadata")
-            continue
-        dependencies = metadata.get("dependencies", {})
-        if not isinstance(dependencies, dict) or not _integer(dependencies.get("total"), 1):
-            errors.append(f"{name}: no dependency coverage")
-        counts = metadata.get("vulnerabilities")
-        if not isinstance(counts, dict) or any(
-            not _integer(counts.get(key))
-            for key in ("info", "low", "moderate", "high", "critical", "total")
-        ):
-            errors.append(f"{name}: invalid vulnerability counts")
-            continue
-        if counts["high"] or counts["critical"]:
-            errors.append(f"{name}: HIGH/CRITICAL dependencies")
-        if counts["total"] != sum(counts[key] for key in ("info", "low", "moderate", "high", "critical")):
-            errors.append(f"{name}: inconsistent vulnerability counts")
-        if status not in (0, 1) or (status == 1 and counts["total"] == 0):
-            errors.append(f"{name}: audit tool failure")
+        errors.extend(_npm_errors(name, report, status))
     return errors
 
 
@@ -156,18 +163,64 @@ def check_reports(bundle):
     return errors
 
 
+def check_browser_tools(bundle):
+    """Test-only browser image: npm audit gates; its OS scan is recorded, not gated."""
+    if not isinstance(bundle, dict) or type(bundle.get("schema")) is not int or bundle["schema"] != 1:
+        return ["Invalid browser tools schema"]
+    errors = []
+    if bundle.get("source_commit") != SOURCE:
+        errors.append("Unexpected source commit")
+    if bundle.get("inputs") != BROWSER:
+        errors.append("Browser inputs differ from approved recipe")
+    if bundle.get("published") is not False:
+        errors.append("Browser tools must not be published")
+    image_id = bundle.get("image_id")
+    if not isinstance(image_id, str) or not IMAGE_ID.fullmatch(image_id):
+        errors.append("Missing browser image identity")
+    reports = bundle.get("reports")
+    if not isinstance(reports, dict):
+        return errors + ["Missing report inventory"]
+    report = reports.get("npm_browser")
+    if not isinstance(report, dict):
+        errors.append("Missing npm_browser report")
+    else:
+        if report.get("source_commit") != SOURCE:
+            errors.append("npm_browser: wrong source")
+        if report.get("lock_sha256") != BROWSER["lock_sha256"]:
+            errors.append("npm_browser: different lockfile")
+        status = report.get("exit_code")
+        if not _integer(status):
+            errors.append("npm_browser: invalid tool status")
+        else:
+            errors.extend(_npm_errors("npm_browser", report, status))
+    scan = reports.get("image")
+    data = scan.get("data") if isinstance(scan, dict) else None
+    if not isinstance(data, dict) or data.get("SchemaVersion") != 2 or scan.get("exit_code") != 0:
+        errors.append("Missing browser image scan record")
+    elif data.get("Metadata", {}).get("ImageID") != image_id:
+        errors.append("Browser image scan refers to different image")
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("report")
     parser.add_argument("--source-only", action="store_true")
+    parser.add_argument("--browser-tools", action="store_true")
     args = parser.parse_args()
     try:
         bundle = json.loads(Path(args.report).read_text())
     except (OSError, ValueError) as error:
         parser.exit(1, f"Cannot read report bundle: {error}\n")
-    errors = check_sources(bundle) if args.source_only else check_reports(bundle)
+    if args.browser_tools:
+        errors = check_browser_tools(bundle)
+    else:
+        errors = check_sources(bundle) if args.source_only else check_reports(bundle)
     if errors:
         parser.exit(1, "\n".join(errors) + "\n")
+    if args.browser_tools:
+        print("Browser tools npm gate passed; OS findings are recorded only.")
+        return
     print("Source dependency gate passed." if args.source_only else
           "Source and runtime gates passed; review remaining findings.")
 

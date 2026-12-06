@@ -50,12 +50,13 @@ Schnellstart-Checkliste (Reihenfolge):
   in `Cargo.lock`; Patches auf 7.1.2 bzw. 0.2.19 freigegeben. Neubau bestanden,
   CSV-Export nun per Event-ID/-Typ/Zeit mit API-Klick korreliert, Pilot erneut
   zweimal 9/9. Belege persistent unter `~/ruphish-evidence/`.
-  Keine Cluster-/Rollout-Freigabe.
+  Browser-E2E als zehnter Pflichtfall: Login, Passwortwechsel und komplette
+  Kampagnenanlage über die echte UI in Chromium, isoliert im App-Namespace;
+  zweimal 10/10. Keine Cluster-/Rollout-Freigabe.
   [Lokales Runbook](runbooks/ruphish-pilot.md).
 - Keine Registry-Veröffentlichung, Kubernetes-Ressourcen, echten Empfänger,
   öffentlichen Domains/Zertifikate oder SMTP-Freigaben angelegt.
-- Offen: reale Browser-E2E vor produktiver Abnahme.
-  Später separat: CNPG/Garage, tatsächliche Cluster-Netzisolation,
+- Später separat: CNPG/Garage, tatsächliche Cluster-Netzisolation,
   Registry-Push/Signierung, Retention/Dimensionierung, GitOps/CI/Rollout
   und Kampagnenfreigabe.
 

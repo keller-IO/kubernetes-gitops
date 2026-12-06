@@ -75,6 +75,36 @@ class ReportGateTests(unittest.TestCase):
     def gate(self, bundle):
         return self.module().check_reports(bundle)
 
+    def browser_bundle(self):
+        inputs = json.loads(Path(__file__).with_name("browser-inputs.json").read_text())
+        npm = copy.deepcopy(clean_bundle()["reports"]["npm_root"])
+        npm["lock_sha256"] = inputs["lock_sha256"]
+        scan = copy.deepcopy(clean_bundle()["reports"]["image"])
+        scan["data"]["Results"][0]["Vulnerabilities"] = [
+            {"VulnerabilityID": "CVE-2026-1", "Severity": "HIGH"}]
+        return {"schema": 1, "source_commit": SOURCE, "inputs": inputs, "published": False,
+                "image_id": IMAGE, "reports": {"npm_browser": npm, "image": scan}}
+
+    def test_browser_tools_gate_npm_but_only_record_os_findings(self):
+        check = self.module().check_browser_tools
+        self.assertEqual([], check(self.browser_bundle()))
+        changes = {
+            "npm_high": lambda b: b["reports"]["npm_browser"]["data"]["metadata"][
+                "vulnerabilities"].update(high=1, total=1),
+            "other_lock": lambda b: b["reports"]["npm_browser"].update(lock_sha256="f" * 64),
+            "missing_npm": lambda b: b["reports"].pop("npm_browser"),
+            "missing_scan": lambda b: b["reports"].pop("image"),
+            "scan_other_image": lambda b: b["reports"]["image"]["data"]["Metadata"].update(
+                ImageID="sha256:" + "b" * 64),
+            "other_inputs": lambda b: b["inputs"].update(playwright="1.0.0"),
+            "published": lambda b: b.update(published=True),
+        }
+        for name, change in changes.items():
+            with self.subTest(change=name):
+                bundle = self.browser_bundle()
+                change(bundle)
+                self.assertTrue(check(bundle))
+
     def test_source_preflight_does_not_require_image_but_requires_all_sources(self):
         bundle = clean_bundle()
         del bundle["reports"]["image"]
