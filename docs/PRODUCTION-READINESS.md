@@ -21,6 +21,45 @@ Schnellstart-Checkliste (Reihenfolge):
 
 ---
 
+### Ruphish — Zielplattform, lokaler Pilot abgenommen (06.12.2026)
+
+- Nutzerentscheidung: Ruphish statt GoPhish weiter vorbereiten; frische
+  PostgreSQL-DB, später CNPG. GoPhish bleibt Rückfalloption, PR #529 unverändert.
+- Freigegeben ist der Ansatz eines lokalen, gepinnten Quellbuilds inklusive
+  Web-/WASM-Assets; `v0.1.0` enthält die späteren Korrekturen noch nicht.
+- [Design](superpowers/specs/2026-11-30-ruphish-pilot-design.md) und
+  [konkreter Plan](superpowers/plans/2026-11-30-ruphish-pilot.md) vorbereitet.
+  Plan bestätigt; lokale Umsetzung läuft, Abnahme noch **nicht** abgeschlossen.
+- Früher Build an vollem Datenträger gescheitert. Erneuter Audit am 01.12.
+  durch neuen CRITICAL-Befund im Root-ESLint-Tooling blockiert; gezielter
+  `cross-spawn`-Lockfile-Fix auf 7.1.0 am 02.12. freigegeben, kein Gate-Bypass.
+  Zusätzlicher HIGH-Befund in `minimatch`: Override-/Lockfile-Fix auf 11.0.8
+  ebenfalls am 02.12. freigegeben; Quellgate und UI-/Native-Tests bestanden.
+  Debian12-Runtime-Scan blockiert; Wolfi-Probe derselben Binary mit 43
+  erkannten OS-Paketen ohne Befunde. Frischer vollständiger Build auf
+  gepinnter Wolfi-Runtime bestanden: Cargo, beide npm-Audits und Runtime
+  ohne Befunde. Lokaler PostgreSQL-Pilot zweimal 9/9 bestanden, einschließlich
+  negativem TLS/Auth, Passwortwechsel/CSRF, synthetischem Klick/CSV,
+  SIGTERM/Containerersetzung und versionsgebundenem Restore. Normales
+  Full-DDL-`pg_restore` scheitert an striktem CHECK-Textvergleich; der
+  bestandene Ablauf bootstrappt die gleiche Versions-Schemaform vor dem
+  Datenimport. Unabhängiges Review ohne kritische/wichtige Findings.
+  06.12.: Belege vom 02.12. lagen in tmpfs-`/tmp` und gingen beim Reboot
+  verloren. Neubau zunächst durch neue Befunde blockiert: `cross-spawn`
+  7.1.0 HIGH (GHSA-w3gc-668g-rf8f) und gezogenes `pin-project-lite` 0.2.17
+  in `Cargo.lock`; Patches auf 7.1.2 bzw. 0.2.19 freigegeben. Neubau bestanden,
+  CSV-Export nun per Event-ID/-Typ/Zeit mit API-Klick korreliert, Pilot erneut
+  zweimal 9/9. Belege persistent unter `~/ruphish-evidence/`.
+  Browser-E2E als zehnter Pflichtfall: Login, Passwortwechsel und komplette
+  Kampagnenanlage über die echte UI in Chromium, isoliert im App-Namespace;
+  zweimal 10/10. Keine Cluster-/Rollout-Freigabe.
+  [Lokales Runbook](runbooks/ruphish-pilot.md).
+- Keine Registry-Veröffentlichung, Kubernetes-Ressourcen, echten Empfänger,
+  öffentlichen Domains/Zertifikate oder SMTP-Freigaben angelegt.
+- Später separat: CNPG/Garage, tatsächliche Cluster-Netzisolation,
+  Registry-Push/Signierung, Retention/Dimensionierung, GitOps/CI/Rollout
+  und Kampagnenfreigabe.
+
 ## 1. Bootstrap & Talos
 
 **Autoupdate (18.10.2026):** SUC und zielnode-bezogenes Prepare sind implementiert,
