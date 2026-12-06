@@ -14,6 +14,10 @@ if [[ -n "$(find "$output" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
   printf 'Destination must be empty; use a fresh run directory: %s\n' "$output" >&2
   exit 1
 fi
+if [[ "$(findmnt -no FSTYPE -T "$output")" == tmpfs ]]; then
+  printf 'Destination is tmpfs; evidence would not survive a reboot: %s\n' "$output" >&2
+  exit 1
+fi
 work="$(mktemp -d /tmp/opencode/ruphish-build.XXXXXX)"
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/result" "$work/source"

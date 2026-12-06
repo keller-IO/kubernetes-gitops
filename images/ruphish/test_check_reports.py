@@ -2,6 +2,7 @@
 
 import copy
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -49,13 +50,8 @@ def clean_bundle():
     }
     return {
         "schema": 1, "source_commit": SOURCE, "image_id": IMAGE,
-        "source_patches": [{
-            "file": "patches/0001-cross-spawn-7.1.0.patch",
-            "sha256": "cbde82a8f5abd0885b2e009cfaf523d7e5d067129fb5f6ade4002831847d7083",
-        }, {
-            "file": "patches/0002-minimatch-11.0.8.patch",
-            "sha256": "88af8d41fc37ed212daf67f0d28f9d6a20e063b492d7769efb9676dfd99d3098",
-        }],
+        "source_patches": json.loads(
+            Path(__file__).with_name("inputs.json").read_text())["source_patches"],
         "published": False, "lock_sha256": dict(LOCKS), "reports": reports,
     }
 

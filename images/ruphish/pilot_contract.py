@@ -112,6 +112,16 @@ def reviewed_selection_refs(reviewed):
     }
 
 
+def export_matches_clicks(rows, clicks):
+    """Every API click is exactly one CSV row with the same identity, type and time."""
+    def key(event_id, recipient, email, time):
+        return (str(event_id), str(recipient or ""), email, time)
+    exported = [key(row["Event ID"], row["Recipient ID"], row["Email"], row["Time (UTC)"])
+                for row in rows if row["Event"] == "Clicked Link"]
+    expected = [key(e["id"], e["recipient_id"], e["email"], e["time"]) for e in clicks]
+    return bool(expected) and sorted(exported) == sorted(expected)
+
+
 def redact(text, credentials):
     for value in sorted(set(credentials), key=len, reverse=True):
         if value:
@@ -607,18 +617,17 @@ class PilotAcceptance:
         insist("link_clicked" in kinds, "Synthetic click not recorded")
         insist("email_opened" not in kinds and "form_submitted" not in kinds,
                 "Unexpected open/submission")
-        for event in events:
-            if event["kind"].get("value") == "link_clicked":
-                insist(event["email"] == "synthetic@example.test", "Wrong synthetic recipient")
-                stamp = datetime.fromisoformat(event["time"].replace("Z", "+00:00"))
-                insist(stamp.utcoffset() == timedelta(0), "Event timestamp not UTC")
+        clicks = [event for event in events if event["kind"].get("value") == "link_clicked"]
+        for event in clicks:
+            insist(event["email"] == "synthetic@example.test", "Wrong synthetic recipient")
+            stamp = datetime.fromisoformat(event["time"].replace("Z", "+00:00"))
+            insist(stamp.utcoffset() == timedelta(0), "Event timestamp not UTC")
         status, headers, raw = api.request(
             "GET", f"/api/campaigns/{self.campaign}/export?format=csv&scope=events",
             bearer=self.key)
         insist(status == 200 and "content-disposition" in headers, "CSV export failed")
         rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
-        insist(any(row["Email"] == "synthetic@example.test" and row["Time (UTC)"]
-                   for row in rows), "Timestamped recipient export missing")
+        insist(export_matches_clicks(rows, clicks), "CSV export does not match API click events")
         groups = api.json("GET", "/api/groups/", bearer=self.key)
         insist(any(item["id"] == self.group and item["name"] == "synthetic-persistence-marker"
                    for item in groups), "Marker missing")

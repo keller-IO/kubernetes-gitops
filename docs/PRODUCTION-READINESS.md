@@ -21,7 +21,7 @@ Schnellstart-Checkliste (Reihenfolge):
 
 ---
 
-### Ruphish — Zielplattform, lokaler Pilot in Umsetzung (02.12.2026)
+### Ruphish — Zielplattform, lokaler Pilot abgenommen (06.12.2026)
 
 - Nutzerentscheidung: Ruphish statt GoPhish weiter vorbereiten; frische
   PostgreSQL-DB, später CNPG. GoPhish bleibt Rückfalloption, PR #529 unverändert.
@@ -43,12 +43,18 @@ Schnellstart-Checkliste (Reihenfolge):
   SIGTERM/Containerersetzung und versionsgebundenem Restore. Normales
   Full-DDL-`pg_restore` scheitert an striktem CHECK-Textvergleich; der
   bestandene Ablauf bootstrappt die gleiche Versions-Schemaform vor dem
-  Datenimport. Unabhängiges Review ohne kritische/wichtige Findings;
-  CSV-Event-Korrelation als Minor offen. Keine Cluster-/Rollout-Freigabe.
+  Datenimport. Unabhängiges Review ohne kritische/wichtige Findings.
+  06.12.: Belege vom 02.12. lagen in tmpfs-`/tmp` und gingen beim Reboot
+  verloren. Neubau zunächst durch neue Befunde blockiert: `cross-spawn`
+  7.1.0 HIGH (GHSA-w3gc-668g-rf8f) und gezogenes `pin-project-lite` 0.2.17
+  in `Cargo.lock`; Patches auf 7.1.2 bzw. 0.2.19 freigegeben. Neubau bestanden,
+  CSV-Export nun per Event-ID/-Typ/Zeit mit API-Klick korreliert, Pilot erneut
+  zweimal 9/9. Belege persistent unter `~/ruphish-evidence/`.
+  Keine Cluster-/Rollout-Freigabe.
   [Lokales Runbook](runbooks/ruphish-pilot.md).
 - Keine Registry-Veröffentlichung, Kubernetes-Ressourcen, echten Empfänger,
   öffentlichen Domains/Zertifikate oder SMTP-Freigaben angelegt.
-- Offen: CSV-Testschärfung und reale Browser-E2E vor produktiver Abnahme.
+- Offen: reale Browser-E2E vor produktiver Abnahme.
   Später separat: CNPG/Garage, tatsächliche Cluster-Netzisolation,
   Registry-Push/Signierung, Retention/Dimensionierung, GitOps/CI/Rollout
   und Kampagnenfreigabe.

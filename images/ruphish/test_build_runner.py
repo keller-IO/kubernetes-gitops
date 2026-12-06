@@ -18,7 +18,7 @@ class BuildRunnerTests(unittest.TestCase):
         # must reject the input before any source fetch or container command.
         bin_directory = Path(directory) / "bin"
         bin_directory.mkdir()
-        for name in ("dirname", "mkdir", "realpath", "mktemp", "cat", "rm", "jq", "find"):
+        for name in ("dirname", "mkdir", "realpath", "mktemp", "cat", "rm", "jq", "find", "findmnt"):
             executable = shutil.which(name)
             if executable:
                 (bin_directory / name).symlink_to(executable)
@@ -55,6 +55,21 @@ class BuildRunnerTests(unittest.TestCase):
             self.assertNotEqual(0, result.returncode)
             self.assertIn("Destination must not be a symlink", result.stderr)
             self.assertEqual([], list(target.iterdir()))
+
+    def test_tmpfs_destination_is_rejected_before_fetch(self):
+        shm = Path("/dev/shm")
+        found = subprocess.run(["findmnt", "-no", "FSTYPE", "-T", str(shm)],
+                               capture_output=True, text=True, check=False)
+        if found.stdout.strip() != "tmpfs":
+            self.skipTest("no tmpfs at /dev/shm")
+        with tempfile.TemporaryDirectory() as directory, \
+                tempfile.TemporaryDirectory(dir=shm) as target:
+            try:
+                result = self.run_script(directory, target)
+            except subprocess.TimeoutExpired:
+                self.fail("tmpfs destination was not rejected before source fetch")
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn("Destination is tmpfs", result.stderr)
 
 
 if __name__ == "__main__":

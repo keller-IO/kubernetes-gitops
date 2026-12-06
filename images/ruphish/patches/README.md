@@ -2,22 +2,25 @@
 
 Base: Ruphish `9a78628196533f7e09301a16f8133f4e9b73b3ca`.
 
-## 0001-cross-spawn-7.1.0.patch
+## 0001-cross-spawn-7.1.2.patch
 
-Explicitly approved by Ingo on 02.12.2026 after the source audit blocked.
-Only the root `package-lock.json` entry for the transitive ESLint development
-dependency changes: version, npm tarball URL and integrity. No manifest,
-Cargo lockfile, UI lockfile or application code change. Existing dependency
-constraint `^7.0.6` admits 7.1.0.
+Originally approved by Ingo on 02.12.2026 as 7.1.0 after the source audit
+blocked; raised to 7.1.2 with explicit approval on 06.12.2026 after
+[GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f)
+(HIGH, published 04.12.2026, affects `>= 7.0.0, < 7.1.1`) blocked the fresh
+build. Only the root `package-lock.json` entry for the transitive ESLint
+development dependency changes: version, npm tarball URL and integrity. No
+manifest, UI lockfile or application code change. Existing dependency
+constraint `^7.0.6` admits 7.1.2; its declared dependencies equal 7.1.0's.
 
 Addresses [GHSA-ghv9-86vm-4v8m / CVE-2026-137199](https://github.com/advisories/GHSA-ghv9-86vm-4v8m).
 The advisory affects Windows batch-file invocation, not this Linux build.
 Nevertheless the strict CRITICAL gate is retained and the dependency is fixed;
 there is no advisory suppression or platform exception.
 
-Exact 7.1.0 tarball/integrity and dependency metadata were read from the npm
-registry using pinned Node 26.8.1. An unconstrained `npm update` now chooses
-7.1.2; this patch intentionally uses only the explicitly approved 7.1.0.
+Both advisories affect Windows command invocation, not this Linux build.
+Exact 7.1.2 tarball/integrity and dependency metadata were read from the npm
+registry; this patch uses only the explicitly approved 7.1.2.
 `npm ci` verifies integrity and installs the patched lockfile unchanged.
 
 The patch checksum is pinned in `../inputs.json`, verified before application,
@@ -39,6 +42,17 @@ Generated with pinned Node 26.8.1/npm using `npm install --package-lock-only
 --ignore-scripts --no-audit --no-fund` after editing that single override.
 The lockfile updates version, tarball URL/integrity and the package's declared
 dependency/Node constraints; no other resolved dependency versions change.
-The previously approved cross-spawn 7.1.0 remains pinned.
+The approved cross-spawn version from patch 0001 remains pinned.
 No application code, Cargo/UI lockfiles or advisory ignores change.
 Applied-patch provenance and full audits are required just as for patch 0001.
+
+## 0003-pin-project-lite-0.2.19.patch
+
+Explicitly approved by Ingo on 06.12.2026 after `cargo deny check advisories`
+rejected the upstream `Cargo.lock` entry `pin-project-lite` 0.2.17 as yanked
+(0.2.15 to 0.2.18 are all yanked on crates.io; 0.2.19, published 02.12.2026,
+is not). Not a RustSec advisory; the yank gate is kept, not ignored.
+Changes only that `Cargo.lock` package entry: version and checksum, taken
+from the crates.io index. 0.2.19 has no non-dev dependencies, as before, so
+no other resolved crate changes; builds stay `--locked`.
+This is the only approved deviation from the unchanged upstream Cargo.lock.

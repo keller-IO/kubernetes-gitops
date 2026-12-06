@@ -37,6 +37,16 @@ keine fremden Container/Images und kein globales Prune.
   Cleanup entdeckt deshalb die exakte Run-Label-Menge erneut und verifiziert
   jedes Label vor dem Entfernen. Fremde Run-Labels bleiben unberührt.
 
+## Belege in tmpfs und alternde Pins (06.12.2026)
+
+Alle Build-/Pilotbelege vom 02.12. lagen unter `/tmp/opencode`, also im RAM,
+und waren nach einem Reboot weg. Das lokale Image existierte noch, aber ohne
+`artifact.json` akzeptiert der Pilot es zu Recht nicht. Der Neubau vier Tage
+später scheiterte an zwei inzwischen neuen Befunden in bereits gepatchten bzw.
+unveränderten Pins (`cross-spawn` 7.1.0 HIGH, `pin-project-lite` 0.2.17
+gezogen). Ein bestandener Build gilt also nur zum Prüfzeitpunkt; Belege
+müssen persistent liegen, und ein Neubau braucht Zeit für neue Freigaben.
+
 ## PostgreSQL-18-Restore: gleiche Bedeutung, andere CHECK-Darstellung
 
 Ein normaler Full-DDL-Restore wurde von Ruphish als „Storage schema is
@@ -74,6 +84,10 @@ Die folgenden Regressionen sind Teil von `just test` und damit `just validate`:
   Quellpatch.
 - `test_nonempty_destination_is_preserved_and_rejected_before_fetch`:
   alte Belege nicht durch einen fehlgeschlagenen neuen Lauf ersetzen.
+- `test_tmpfs_destination_is_rejected_before_fetch`: kein Build-Ergebnis
+  auf tmpfs, das einen Reboot nicht überlebt.
+- `test_csv_export_correlates_with_api_click_events`: CSV-Export muss jeden
+  API-Klick genau einmal mit Event-ID, Empfänger, Zeit und Typ enthalten.
 - `test_all_required_runtime_cases_must_pass_without_skip`:
   fehlende/übersprungene Laufzeitprüfungen zählen nicht als Abnahme.
 - `test_campaign_review_names_are_not_sent_as_create_fields`,

@@ -2,7 +2,7 @@
 
 ## Status und Grenzen
 
-Der gepinnte Quellbuild ist am 02.12.2026 lokal bestanden. **Noch keine
+Der gepinnte Quellbuild ist am 02.12.2026 lokal bestanden, am 06.12.2026 erneut. **Noch keine
 Rollout-Freigabe.** Der lokale PostgreSQL-Pilot bestand zweimal alle neun
 Laufzeitprüfungen. Unabhängiges Branch-Review: keine kritischen oder wichtigen
 Findings; lokaler Pilot-Umfang freigegeben, kein Merge ausgeführt.
@@ -42,15 +42,24 @@ revision-gepinntem curl, CA-Bundle und libgcc. Der vollständige frische
 Quellbuild ist bestanden; keine CVE-Ausnahmen.
 Die lokale funktionale Abnahme ist erfolgt; CNPG/Cluster bleiben ausgenommen.
 
-Aktuelles lokales Ergebnis (nicht veröffentlicht):
+Die Belege vom 02.12.2026 lagen unter `/tmp/opencode` (RAM-backed tmpfs)
+und gingen beim Reboot verloren. Der Neubau am 06.12.2026 wurde zunächst
+von zwei seither neuen Befunden blockiert: `cross-spawn` 7.1.0 ist von
+[GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f)
+(HIGH, nur Windows, Fix 7.1.1) betroffen, und `cargo deny` weist das
+upstream gesperrte `pin-project-lite` 0.2.17 als gezogen (yanked) ab. Beide
+gezielten Patches (7.1.2, 0.2.19) wurden am 06.12. freigegeben; danach bestand
+der vollständige Neubau ohne Gate-Lockerung.
 
-- Image-ID: `sha256:23e4f2af4d6cdaf1b0968705e72c47244a23614e4ff1c46716454d1009ba9eb0`.
-- OCI-Manifestdigest: `sha256:68e9a27bc4fc5bca77e17a1d23f82c62a9d0d1b29351bcd3a595d2f1423c2b5a`.
-- Cargo: 666 Pakete, Advisory-Exit 0, keine Warnungen/Fehler.
-- Root-/UI-npm: jeweils 0 Befunde; Runtime: 43 erkannte OS-Pakete, 0 Befunde.
-- Belege: `/tmp/opencode/ruphish-pilot-result-20261202-wolfi`.
-  OCI-Prüfsumme verifiziert; Wiederholung am vorhandenen Ziel und fehlender
-  npm-Report werden abgewiesen, ohne Erfolgsbelege zu verändern.
+Aktuelles lokales Ergebnis (06.12.2026, nicht veröffentlicht):
+
+- Image-ID: `sha256:18126f6920a975fa7be8d5005bc09de5f565f2fc5d7576da127b8a59904d271b`.
+- OCI-Manifestdigest: `sha256:bb30b942917afffbac1f45349414f48de382f5f0ca8aac03a079ce8f28cbb1e6`.
+- Cargo: Advisory-Prüfung ohne Diagnosen; 394 Rust-Tests bestanden, 74 ignoriert.
+- Root-npm: 3 LOW (minimatch/ESLint-Tooling), keine höheren; UI-npm: 0;
+  Runtime: 43 erkannte OS-Pakete, 0 Befunde.
+- Belege: `~/ruphish-evidence/20261206-build2` (persistent; nie wieder in
+  tmpfs-`/tmp`). OCI-Prüfsumme verifiziert.
 
 Die Rezeptur entfernt WASM-Zwischenprodukte nach deren
 Assettests und native Zwischenprodukte nach Test/Binary-Build, bevor die
@@ -71,19 +80,22 @@ den Build auf 4 GiB und zwei CPUs/Cargo-Jobs. Downloads benötigen Netzwerk;
 Kompilierung und Native-/UI-Tests erfolgen ohne Netzwerk.
 
 ```bash
-nix develop --command just ruphish-build /tmp/opencode/ruphish-build-RUN_ID
+nix develop --command just ruphish-build ~/ruphish-evidence/DATUM-build
 ```
 
-Pro Lauf ein neues, leeres Ausgabeverzeichnis verwenden. Vorhandene
+Pro Lauf ein neues, leeres Ausgabeverzeichnis auf persistentem Speicher
+verwenden, nie unter `/tmp` (tmpfs). Bei knappem Platz alternativ auf
+`hcf.zeuthen.desy.de` bauen. Vorhandene
 Ergebnisverzeichnisse und Symlinks werden abgewiesen; ein fehlgeschlagener
 Lauf ersetzt keine frühere erfolgreiche Abnahme.
 
 Quelle und Input-Pins stehen in `images/ruphish/source-ref.txt` und
 `images/ruphish/inputs.json`. Genehmigte Quellabweichungen sind
-`patches/0001-cross-spawn-7.1.0.patch` und
-`patches/0002-minimatch-11.0.8.patch`: gezielte Root-npm-Korrekturen.
-Beide Patches werden per SHA256 geprüft und vor `npm ci` angewendet. Cargo- und
-UI-Lockfiles bleiben unverändert; keine dynamischen Dependency-Updates.
+`patches/0001-cross-spawn-7.1.2.patch` und
+`patches/0002-minimatch-11.0.8.patch` (gezielte Root-npm-Korrekturen) sowie
+`patches/0003-pin-project-lite-0.2.19.patch` (einziger `Cargo.lock`-Eintrag).
+Alle Patches werden per SHA256 geprüft und vor dem Build angewendet. Das
+UI-Lockfile bleibt unverändert; keine dynamischen Dependency-Updates.
 Die Laufzeitbasis ist per Digest fixiert, direkte Runtime-Pakete zusätzlich
 per Paketrevision. Die transitive APK-Paketauflösung ist noch kein
 bitidentischer Build. Installierte Runtime-Paketversionen liegen im Image
@@ -127,18 +139,19 @@ Nachbau mit dem verifizierten Artefakt:
 
 ```bash
 nix develop --command just ruphish-pilot \
-  /tmp/opencode/ruphish-pilot-RUN_ID \
-  /tmp/opencode/ruphish-pilot-result-20261202-wolfi/artifact.json
+  ~/ruphish-evidence/DATUM-pilot-N \
+  ~/ruphish-evidence/20261206-build2/artifact.json
 ```
 
-Bestandene Läufe: `/tmp/opencode/ruphish-pilot-runtime-20261202-9/pilot.json`
-und `...-10/pilot.json`, je 9/9 Fälle. Ein zusätzlicher echter SIGTERM-Timeout
+Bestandene Läufe am 02.12. (Belege verloren) und am 06.12. mit verschärfter
+CSV-Prüfung: `~/ruphish-evidence/20261206-pilot-1/pilot.json` und
+`...-2/pilot.json`, je 9/9 Fälle, keine verbleibenden gelabelten Ressourcen. Ein zusätzlicher echter SIGTERM-Timeout
 lieferte nur `failure.json`, keinen Erfolgsbericht; die exakte Run-Label-
 Inventur war danach für Container, Volumes und Netze leer. Eigene gelabelte
 Ressourcen werden auch bei unterbrochener Registrierung erneut entdeckt;
 die separate Cleanup-Abnahme bewahrt eine Volume mit fremdem Run-Label.
 
-Gemessene App-cgroup-Spitzen: etwa 25–27 MiB bei 512 MiB Limit. Das sind
+Gemessene App-cgroup-Spitzen: etwa 25–48 MiB bei 512 MiB Limit. Das sind
 synthetische Kleinstlastwerte, **keine Produktionsdimensionierung**.
 
 ### Versionsgebundener Restore
@@ -168,10 +181,10 @@ sind spätere, separat freizugebende Schritte.
 
 ## Review und verbleibende Grenzen
 
-Ein nichtblockierender Review-Punkt bleibt bewusst offen: Die CSV-Abnahme
-verlangt synthetischen Empfänger und UTC-Zeit, korreliert die Exportzeile aber
-noch nicht ausdrücklich über Event-ID/-Typ mit dem separat per API bewiesenen
-Klick. Vor einer produktiven Reporting-Abnahme diesen Test verschärfen.
+Der Review-Punkt zur CSV-Abnahme ist seit 06.12. geschlossen: Jeder per API
+bewiesene Klick muss genau einer Exportzeile mit gleicher Event-ID,
+Empfänger-ID, E-Mail, UTC-Zeit und Typ `Clicked Link` entsprechen; geprüft
+nach Erstlauf, Containerersetzung und Restore.
 
 Nicht als abgenommen dargestellt: reale Browser-E2E, ignorierte zusätzliche
 Upstream-DB-Fixtures, bitidentische Rebuilds, andere Architekturen,

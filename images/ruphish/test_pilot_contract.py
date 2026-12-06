@@ -93,6 +93,22 @@ class PilotContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             implementation.parse_response(b"not an HTTP response")
 
+    def test_csv_export_correlates_with_api_click_events(self):
+        implementation = self.implementation()
+        click = {"id": 7, "recipient_id": 3, "email": "synthetic@example.test",
+                 "time": "2026-12-02T00:00:00Z"}
+        row = {"Event ID": "7", "Recipient ID": "3", "Email": "synthetic@example.test",
+               "Time (UTC)": "2026-12-02T00:00:00Z", "Event": "Clicked Link"}
+        created = dict(row, **{"Event ID": "1", "Event": "Campaign Created"})
+        self.assertTrue(implementation.export_matches_clicks([created, row], [click]))
+        for broken in ({"Event ID": "8"}, {"Event": "Email Opened"},
+                       {"Time (UTC)": "2026-12-02T00:00:01Z"}, {"Recipient ID": ""}):
+            with self.subTest(broken=broken):
+                self.assertFalse(implementation.export_matches_clicks(
+                    [dict(row, **broken)], [click]))
+        self.assertFalse(implementation.export_matches_clicks([row, row], [click]))
+        self.assertFalse(implementation.export_matches_clicks([], []))
+
     def test_cli_malformed_artifact_has_no_success(self):
         implementation = self.implementation()
         with tempfile.TemporaryDirectory() as directory:
