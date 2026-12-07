@@ -3,7 +3,7 @@
 **Status:** Entwurf 07.12.2026, **nicht freigegeben**. Nichts davon ist umgesetzt.
 Entscheidungen des Nutzers am 07.12.: 2 CNPG-Instanzen, Admin über internen
 Ingress (NetBird), DB-Netzpolicy erst im zweiten PR, Garage-Bucket legt der
-Nutzer an.
+Nutzer an, Registry `registry.jit-creatives.de`, Host `ruphish.jit.services`.
 Ein Merge des Umsetzungs-PRs rollt über das ApplicationSet automatisch aus;
 der Merge ist damit der Rollout.
 
@@ -30,14 +30,17 @@ SMTP samt SPF/DKIM/DMARC, echte Empfänger, OIDC, Kampagnenfreigabe.
 
 Getroffen (07.12.): **2 CNPG-Instanzen** (Primary + Standby, Anti-Affinity
 required, Switchover bei Drain; wie `expense-pg`), **interner Ingress**,
-**DB-Policy im zweiten PR**, **Garage durch den Nutzer**.
+**DB-Policy im zweiten PR**, **Garage durch den Nutzer**,
+**Registry** `registry.jit-creatives.de/jit/container-rebuilds/ruphish`
+(Pfad wie die kimai-/roundcube-Rebuilds) mit Pull-Secret nach Muster
+`kimai/registry-pull.sops.yaml`, Referenz `<tag>@sha256:<Digest nach Push>`,
+**Host** `ruphish.jit.services` als `host_ruphish` in `cluster-config.yaml`
+(bewusst gewählt, obwohl der Name über CT-Logs öffentlich sichtbar ist).
 
-Noch offen:
+Noch offen (Vorschlag gilt, wenn nichts anderes entschieden wird):
 
 | Punkt | Vorschlag | Alternative |
 |---|---|---|
-| Registry | `registry.jit-creatives.de` mit Pull-Secret (Muster `kimai/registry-pull.sops.yaml`) | andere Registry; wird im Registry-Plan entschieden |
-| Hostname | neutraler Name unter `jit.services` (z. B. `awareness.jit.services`); das Let's-Encrypt-Zertifikat steht in öffentlichen CT-Logs | `ruphish.jit.services`: verrät Werkzeug und Zweck |
 | Cookie-Schutz hinter TLS-Proxy | HSTS am Ingress, App mit `use_tls: false` wie im Pilot (siehe unten) | Ende-zu-Ende-TLS bis zur App: `Secure`/`__Host-`-Cookies, braucht internes Zertifikat und einen neuen lokalen Pilotfall |
 
 ## Aufbau (`apps/base/ruphish/`, `apps/overlays/main/ruphish/`)
