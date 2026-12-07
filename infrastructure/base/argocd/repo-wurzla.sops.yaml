@@ -1,0 +1,40 @@
+# Argo CD repository credentials for gitlab.jit-creatives.de/tommy/wurzla
+# (GitLab deploy token with read_repository). Separate file instead of a new
+# document in secret.sops.yaml, same format as tonu-repo there.
+apiVersion: v1
+kind: Secret
+metadata:
+    name: wurzla-repo
+    namespace: argocd
+    labels:
+        argocd.argoproj.io/secret-type: repository
+type: Opaque
+stringData:
+    type: ENC[AES256_GCM,data:iX9x,iv:aMkW5yOQqfZNaVmAQaXq6Zs8OAMfqtKlP0TrzoF7W2A=,tag:oKZ7tuGd9ytbecCgVkyYgw==,type:str]
+    url: ENC[AES256_GCM,data:uE1yuOjo8MUIJ7OysDQuHJbDoZKxLFV/2eot3EN2Equc+iykucAkl/g1AXzCTF0y,iv:fvWRvvXn0TzR7JolL7uyvKZrOH0PsVxmi8JhbGkdm50=,tag:Pw2fv7P5aVXxoVkh1OtcKQ==,type:str]
+    username: ENC[AES256_GCM,data:26gN7KjdGRQ=,iv:F1GMCKcA21tjIv2aVfyWRZjcfgkFl8yuIGTjIB3k9s0=,tag:qVBjzbnNkd+0pe0SmJEgyg==,type:str]
+    password: ENC[AES256_GCM,data:xrThluxHki4O+tiUDO1Yb99UUFTuA4n0MA==,iv:2AMI3QtuN160VtnacLmcrvbwNLuKQDlNOVBVvKcZDoU=,tag:jvf+zhN0vwLpke6joXTWjQ==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBxL05EeDRJL01QT0pzdndO
+            alo5ZERBb0VsUFE5a2ZDNWgvellTbjFVc2kwCkVURWppV2hWSVFtdUZTUUNlYWNS
+            YVJsVmNoeVlrejRVc0JoV1hZcXNWNkkKLS0tIElJTWFiN2FGU2dpWGNNWHJSMndi
+            OEt0MFF3V0xJejRtMktvZ3BJNTkrWXMKNHgeIVwxBdtptCea0pou8l6rmyjfYSqf
+            BqMZ71dZtdrW/GcURNSGoiHg7EiSFe6Swv6NngyslOzMUqLr9r0o8A==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age17x04ga87qyu9lzcuja9k83z90veew9cez7jusul4y5xyr09xaejs9rq755
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlYkVkQVgwYWI1cjlyU2U2
+            Rm1ZVi8xeEVuaHZyQUlTMld6Wmo1dERKZWpvCnF6SzFVUWlCYnBCc0RzeElTOG5E
+            d1hvYThrcUxJOTMxNlhZNmk2QjdDd3cKLS0tIEhkSXk1T25WVHptT08rRGhxRDNj
+            QUNScHQ3S0w4em8rbjc2ZHNybG95TzgKGw4lRcEuMBBcurF6ZqvokZhQoHL0qjcG
+            jM6NCmLA84Kia50qx7WsqSYP+eukUOiv1uSuUjETXKJkRw/EmRZ3ew==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1hjq0mgzc2npw9lhtwr49qqrfvkxzc2ss8qu7e06fk5n84qm7xs7qrgxfxa
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-07T12:41:32Z"
+    mac: ENC[AES256_GCM,data:VWb9D2nhFdZaLoGILqdd5SXZeqVf6kqOc3Mt42Qd9GIeyy31quP7p7hYlYsd6rloo/OopEsxkMFRbloBSjKQwSQcVYm4daiheDt+5DwBiPWxHBdDo3C1hnmTiH9dYIdCYT1XxBEeemOcq19ikrG+Df7df+lv0ghT9v2qdRrnvsU=,iv:LRszcnkmuukoXHUrhj+W0J9bzV4WnughDCO8JEIobtM=,tag:WzGOA9sJo4gv/hFsV3mz8g==,type:str]
+    version: 3.13.3
