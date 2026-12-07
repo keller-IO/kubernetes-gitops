@@ -17,8 +17,11 @@ SMTP samt SPF/DKIM/DMARC, echte Empfänger, OIDC, Kampagnenfreigabe.
 
 ## Voraussetzungen (blockieren den Merge)
 
-1. **Image in einer Registry, aus der der Cluster zieht** (separater Schritt
-   „Registry-Push/Signatur“). Referenz im Manifest nur per Digest, nie per Tag.
+1. ~~Image in der Registry~~ **erledigt 07.12.2026:**
+   `registry.jit-creatives.de/jit/container-rebuilds/ruphish:git-9a7862819653@sha256:bb30b942917afffbac1f45349414f48de382f5f0ca8aac03a079ce8f28cbb1e6`,
+   unverändert aus dem geprüften OCI-Archiv (`skopeo copy --preserve-digests`),
+   Registry-Digest = geprüfter Manifestdigest, Config = Image-ID `18126f69…`.
+   Nicht signiert. Pull-Secret wie bei kimai (gilt für `jit/container-rebuilds`).
 2. **Garage:** eigener Bucket `backup-ruphish` mit eigenem RW-Key ohne
    Owner-Rechte, Quota 10 GiB (Muster `backup-netbox`, Runbook
    `backup-restore.md`). Ohne Bucket scheitert die WAL-Archivierung und

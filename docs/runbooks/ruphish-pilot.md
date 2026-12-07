@@ -61,6 +61,13 @@ Aktuelles lokales Ergebnis (06.12.2026, nicht veröffentlicht):
 - Belege: `~/ruphish-evidence/20261206-build2` (persistent; nie wieder in
   tmpfs-`/tmp`). OCI-Prüfsumme verifiziert.
 
+Am 07.12.2026 nach Freigabe in die Registry geschoben (nicht signiert):
+`registry.jit-creatives.de/jit/container-rebuilds/ruphish:git-9a7862819653@sha256:bb30b942917afffbac1f45349414f48de382f5f0ca8aac03a079ce8f28cbb1e6`.
+Quelle war das geprüfte `ruphish.oci.tar` (Archiv-SHA256 erneut geprüft),
+übertragen mit `skopeo copy --preserve-digests`; der Registry-Manifestdigest
+ist identisch mit dem geprüften. Anmeldung per `glab`-Token über stdin,
+danach `skopeo logout`. Ein Neubau wird nur mit neuem Pilotlauf geschoben.
+
 Die Rezeptur entfernt WASM-Zwischenprodukte nach deren
 Assettests und native Zwischenprodukte nach Test/Binary-Build, bevor die
 Build-Layer gespeichert wird. Keine Tests oder Sicherheitsgates entfallen.
