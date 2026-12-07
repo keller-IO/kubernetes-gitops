@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ruphish-config
+  namespace: ruphish
+data:
+  # Wie im lokalen Pilot, ausser: Admin auf allen Pod-Adressen (Service/Ingress,
+  # Cilium-Policy laesst nur ingress-nginx zu) und trusted_origins fuer den
+  # TLS-terminierenden Ingress mit HTTP-Upstream (Upstream-Doku "Network access
+  # and HTTPS"). Phish-Listener bleibt auf Loopback: kein Service, nur Port-Forward.
+  # Keine Geheimnisse hier: DB-Passwort kommt per password_env.
+  config.json: |
+    {
+      "admin_server": {
+        "listen_url": "0.0.0.0:3333",
+        "use_tls": false,
+        "trusted_origins": ["https://ruphish.jit.services"]
+      },
+      "phish_server": {"listen_url": "127.0.0.1:8081", "use_tls": false},
+      "db_name": "postgres",
+      "db_path": "",
+      "postgres": {
+        "host": "ruphish-pg-rw.ruphish.svc",
+        "port": 5432,
+        "database": "ruphish",
+        "username": "ruphish",
+        "password_env": "RUPHISH_PG_PASSWORD",
+        "tls": "verify_identity",
+        "ca_path": "/etc/ruphish/db-ca/ca.crt",
+        "connect_timeout_seconds": 3,
+        "acquire_timeout_seconds": 3,
+        "lock_timeout_seconds": 3,
+        "statement_timeout_seconds": 10
+      },
+      "logging": {"filename": "", "level": "warn"}
+    }

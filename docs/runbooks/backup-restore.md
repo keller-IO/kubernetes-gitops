@@ -140,6 +140,7 @@ Referenz: `ciso-assistant` (PR #198) → `s3://backup-ciso-assistant/cnpg/`.
 | `backup-paperless` (`GK3800ac…`) | RW auf `backup-paperless` (Quota 20 GiB) | CronJob `paperless-offsite-backup` (Dokument-Export), seit 27.10.2026; CNPG `paperless-pg` noch auf `backups` |
 | `backup-netbox` (`GKc5926f…`) | RW auf `backup-netbox` (Quota 20 GiB) | CNPG `netbox-pg` (`cnpg/`) und CronJob `netbox-media-offsite` (`media/`), angelegt 02.11.2026 |
 | `backup-wurzla` (`GK835819…`) | RW auf `backup-wurzla` (Quota 20 GiB) | CronJob `wurzla-offsite-backup` (SQLite-Snapshot `sqlite/`, Uploads `uploads/`), angelegt 07.12.2026 |
+| `backup-ruphish` (`GK70ac17…`) | RW auf `backup-ruphish` (Quota 20 GiB) | CNPG `ruphish-pg` (`cnpg/`), angelegt und per curl geprüft 07.12.2026 |
 
 Klartext eines Secrets ansehen: `sops -d apps/base/roundcube/secret.sops.yaml`.
 

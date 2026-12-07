@@ -1,0 +1,52 @@
+# Nur der App-Pod. Die CNPG-Pods bekommen ihre Policy in einem zweiten PR,
+# nachdem ihre echten Fluesse mit Hubble beobachtet wurden (Plan 2026-12-07).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ruphish
+  namespace: ruphish
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: ruphish
+  ingress:
+    # Admin-UI nur ueber den Ingress-Controller. Port-Forward zum Phish-Listener
+    # laeuft ueber den Kubelet in den Pod-Namespace und braucht keine Regel.
+    - fromEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": ingress-nginx
+            "k8s:app.kubernetes.io/instance": nginx-ingress
+            "k8s:app.kubernetes.io/name": nginx-ingress
+      toPorts:
+        - ports:
+            - port: "3333"
+              protocol: TCP
+    # Kubelet-Probes kommen vom Host.
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "3333"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": kube-system
+            "k8s:k8s-app": kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Kein DNS-L7-Filter: die Suchdomaenen-Varianten von ruphish-pg-rw.ruphish.svc
+    # wuerden sonst mit REFUSED beantwortet. Datenabfluss bleibt durch die
+    # Ziel-Regeln begrenzt; Internet ist nicht erreichbar.
+    - toEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": ruphish
+            cnpg.io/cluster: ruphish-pg
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP

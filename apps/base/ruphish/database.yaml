@@ -1,0 +1,55 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ruphish-pg
+  namespace: ruphish
+  annotations:
+    # Erstes CNPG-Cluster mit diesem Schutz: ein Quellen-/Pfadwechsel in ArgoCD
+    # darf die Kampagnendaten nicht loeschen (docs/learnings/argocd-prune-pvc-bei-quellenwechsel.md).
+    # Rueckbau loescht das Cluster bewusst von Hand.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  instances: 2
+  # Primary + Standby auf verschiedenen Nodes; Node-Drain = Switchover statt Ausfall.
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+  primaryUpdateMethod: switchover
+  primaryUpdateStrategy: unsupervised
+  # PostgreSQL 18 wie im lokalen Pilot. "system"-Variante, weil das In-Tree-
+  # barmanObjectStore die barman-cloud-Werkzeuge im Image braucht (bis zur
+  # Plugin-Migration vor CNPG 1.31, docs/runbooks/cnpg-operator-upgrade-1.30.md).
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-202612070809-system-bookworm@sha256:d59de8a3f5f43696fe47faf38162e2fdbe5af231da8c43385d4b8b659763d654
+  # Startwerte wie expense-pg (kleine App-DB); nach einer Woche aus Metriken nachziehen.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  postgresql:
+    parameters:
+      # Wie expense-pg: Slot-WAL begrenzen, damit ein toter Standby pg_wal nicht volllaufen laesst.
+      max_slot_wal_keep_size: "2GB"
+  storage:
+    size: 5Gi
+    storageClass: ceph-rbd
+  bootstrap:
+    initdb:
+      database: ruphish
+      owner: ruphish
+      # Kein secret: CNPG erzeugt ruphish-pg-app (username/password); die App liest password daraus.
+  backup:
+    retentionPolicy: "30d"
+    barmanObjectStore:
+      destinationPath: s3://backup-ruphish/cnpg/
+      endpointURL: http://192.168.23.21:3900
+      s3Credentials:
+        accessKeyId: { name: ruphish-backup-s3, key: ACCESS_KEY_ID }
+        secretAccessKey: { name: ruphish-backup-s3, key: SECRET_ACCESS_KEY }
+        region: { name: ruphish-backup-s3, key: region } # Garage erzwingt Region-Match bei HeadBucket
+      wal: { compression: gzip }
+      data: { compression: gzip }
+  monitoring:
+    enablePodMonitor: true
