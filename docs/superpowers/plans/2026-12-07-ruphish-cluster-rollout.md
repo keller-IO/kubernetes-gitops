@@ -1,16 +1,19 @@
 # Ruphish im Cluster: interner Betrieb ohne Versand
 
 **Status:** Entwurf 07.12.2026, **nicht freigegeben**. Nichts davon ist umgesetzt.
+Entscheidungen des Nutzers am 07.12.: 2 CNPG-Instanzen, Admin über internen
+Ingress (NetBird), DB-Netzpolicy erst im zweiten PR, Garage-Bucket legt der
+Nutzer an.
 Ein Merge des Umsetzungs-PRs rollt über das ApplicationSet automatisch aus;
 der Merge ist damit der Rollout.
 
 **Ziel:** Das lokal abgenommene Artefakt (`sha256:18126f69…`, Quelle
 `9a786281…`, [Pilot](../../runbooks/ruphish-pilot.md)) intern auf kellerIO
 betreiben: CNPG-PostgreSQL mit täglichem Garage-Backup, Netzisolation per
-Cilium, Admin nur per Port-Forward, Mailer aus. Nur synthetische Daten.
+Cilium, Admin nur intern per Ingress (NetBird/LAN), Mailer aus. Nur synthetische Daten.
 
-**Nicht enthalten (je eigene Freigabe):** öffentliche Landingpage, Domain/DNS,
-Zertifikate, SMTP samt SPF/DKIM/DMARC, echte Empfänger, OIDC, Kampagnenfreigabe.
+**Nicht enthalten (je eigene Freigabe):** öffentliche Landingpage, Kampagnen-Domain/DNS,
+SMTP samt SPF/DKIM/DMARC, echte Empfänger, OIDC, Kampagnenfreigabe.
 
 ## Voraussetzungen (blockieren den Merge)
 
@@ -20,17 +23,22 @@ Zertifikate, SMTP samt SPF/DKIM/DMARC, echte Empfänger, OIDC, Kampagnenfreigabe
    Owner-Rechte, Quota 10 GiB (Muster `backup-netbox`, Runbook
    `backup-restore.md`). Ohne Bucket scheitert die WAL-Archivierung und
    `pg_wal` wächst; daher kein „suspendiert anlegen“ wie bei GoPhish.
-   Anlage macht der Nutzer oder ich nach ausdrücklicher Freigabe.
+   Anlage macht der Nutzer und übergibt Key-ID/Secret für `backup-s3.sops.yaml`.
 3. Freigabe dieses Plans und der offenen Entscheidungen unten.
 
-## Offene Entscheidungen
+## Entscheidungen
+
+Getroffen (07.12.): **2 CNPG-Instanzen** (Primary + Standby, Anti-Affinity
+required, Switchover bei Drain; wie `expense-pg`), **interner Ingress**,
+**DB-Policy im zweiten PR**, **Garage durch den Nutzer**.
+
+Noch offen:
 
 | Punkt | Vorschlag | Alternative |
 |---|---|---|
 | Registry | `registry.jit-creatives.de` mit Pull-Secret (Muster `kimai/registry-pull.sops.yaml`) | andere Registry; wird im Registry-Plan entschieden |
-| CNPG-Instanzen | **2** (Primary + Standby, Anti-Affinity required, Switchover bei Drain; wie `expense-pg`) | 1: weniger Ressourcen, aber Node-Drain = DB-Ausfall und ein weiterer Singleton für den SUC-Preflight |
-| Admin-Zugang | nur `kubectl port-forward` auf Pod-Loopback | interner Ingress über NetBird: braucht Zertifikat und Hostnamen, später |
-| DB-Netzpolicy | zweiter PR nach Hubble-Beobachtung | sofort mitliefern: höheres Risiko, Replikation/Backup zu brechen |
+| Hostname | neutraler Name unter `jit.services` (z. B. `awareness.jit.services`); das Let's-Encrypt-Zertifikat steht in öffentlichen CT-Logs | `ruphish.jit.services`: verrät Werkzeug und Zweck |
+| Cookie-Schutz hinter TLS-Proxy | HSTS am Ingress, App mit `use_tls: false` wie im Pilot (siehe unten) | Ende-zu-Ende-TLS bis zur App: `Secure`/`__Host-`-Cookies, braucht internes Zertifikat und einen neuen lokalen Pilotfall |
 
 ## Aufbau (`apps/base/ruphish/`, `apps/overlays/main/ruphish/`)
 
@@ -52,8 +60,12 @@ Zertifikate, SMTP samt SPF/DKIM/DMARC, echte Empfänger, OIDC, Kampagnenfreigabe
     (`docs/learnings/cnpg-standby-backup-unarchived-wal.md`), Zeit versetzt.
   - `monitoring.enablePodMonitor: true`; bestehende CNPG-Regeln greifen.
 - `configmap.yaml`: dieselbe Konfiguration wie im Pilot, aber
-  - beide Listener auf `127.0.0.1` (Admin 3333, Phish 8081). Kein Service,
-    kein Ingress, kein NodePort, kein hostPort, kein hostNetwork.
+  - Admin auf `0.0.0.0:3333` (nur über Service/Ingress erreichbar, siehe
+    Policy), `admin_server.trusted_origins: ["https://<host>"]`, wie im
+    Upstream-Dokument „Network access and HTTPS“ für HTTP-Upstreams verlangt.
+  - Phish-Listener bleibt auf `127.0.0.1:8081`: kein Service, kein Ingress;
+    synthetische Klicks nur per Port-Forward. Kein NodePort, hostPort,
+    hostNetwork.
   - `postgres.host: ruphish-pg-rw.ruphish.svc`, `tls: verify_identity`,
     `ca_path` auf das gemountete `ruphish-pg-ca`/`ca.crt`. Ob der
     CNPG-Server-Zertifikat-SAN den Namen enthält, wird im Render und beim
@@ -71,10 +83,26 @@ Zertifikate, SMTP samt SPF/DKIM/DMARC, echte Empfänger, OIDC, Kampagnenfreigabe
   weil die Listener nur auf Loopback lauschen.
   Ressourcen aus Pilotmessung (25–88 MiB): Request 50m/128Mi, Limit 256Mi;
   nach einer Woche aus read-only Metriken nachziehen.
+- `service.yaml`: `ClusterIP`, nur Port 3333.
+- `ingress.yaml`: Muster `phpmyadmin`/`ciso-assistant`: `nginx`,
+  `letsencrypt-prod`, `nginx.org/redirect-to-https`, HSTS, Host aus
+  `cluster-config.yaml`. Allowlist per `server-snippets`:
+  `100.64.0.0/10` (NetBird) und `192.168.0.0/16` (LAN), `deny all`;
+  **nicht** `10.0.0.0/8` (kein Pod-Zugriff nötig). LAN bleibt nötig, weil
+  `*.jit.services` auf die LAN-Adresse `.246` auflöst und ein NetBird-Routing-Peer
+  mit Masquerade die Quelladresse auf seine LAN-IP umschreibt; ob sich das auf
+  NetBird allein einengen lässt, klärt Abnahmeschritt 4.
+- Cookies: Ruphish setzt `Secure` und das `__Host-`-Präfix nur bei
+  `admin_server.use_tls: true` (`crates/ruphish-http/src/auth/mod.rs`). Hinter dem
+  TLS-terminierenden Ingress mit HTTP-Upstream fehlen sie. HSTS am Ingress
+  verhindert, dass der Browser die Cookies je über HTTP sendet; Port 80 leitet
+  nur um. Restrisiko siehe Entscheidungen.
 - `network-policy.yaml` (PR 1): `CiliumNetworkPolicy` für den App-Pod:
-  kein Ingress; Egress nur DNS an `kube-dns` (nur `ruphish-pg-rw.ruphish.svc`)
-  und TCP 5432 an die Pods von `ruphish-pg`. Port-Forward läuft über den
-  Kubelet in den Pod-Namespace und braucht keine Ingress-Regel.
+  Ingress nur von den `ingress-nginx`-Pods auf TCP 3333 (Muster `litellm`);
+  Egress nur DNS an `kube-dns` (nur `ruphish-pg-rw.ruphish.svc`)
+  und TCP 5432 an die Pods von `ruphish-pg`. Port-Forward (nur für den
+  Phish-Listener) läuft über den Kubelet in den Pod-Namespace und braucht
+  keine Ingress-Regel.
 - Kein HPA, keine Valkey, kein OIDC.
 
 ## DB-Netzpolicy (PR 2, nach Beobachtung)
@@ -87,23 +115,27 @@ Abnahme: keine Hubble-Drops, Backup und WAL-Archivierung weiter grün.
 
 ## Abnahme im Cluster
 
-Ich prüfe nur lesend; schreibende Schritte (Port-Forward, `cnpg promote`)
-führt der Nutzer aus.
+Ich prüfe nur lesend; schreibende Schritte (Port-Forward, `cnpg promote`,
+Logins) führt der Nutzer aus.
 
 1. ArgoCD Synced/Healthy; gerendertes Manifest per `manifest-inspector`:
-   Digest gepinnt, keine Services zur App, kein HPA, PSA restricted.
+   Digest gepinnt, nur Service 3333, kein HPA, PSA restricted.
 2. CNPG: beide Instanzen bereit, `ContinuousArchiving` true, erstes
    Base-Backup `completed`, Objekte im Bucket.
-3. Hubble: App-Pod ohne Egress außer DNS und 5432; keine Antworten auf
-   Verbindungsversuche von außen.
-4. Per Port-Forward: Bootstrap-Login erzwingt Passwortwechsel; synthetische
+3. Hubble: App-Pod ohne Egress außer DNS und 5432; Ingress nur von
+   ingress-nginx auf 3333.
+4. Zugriff: über NetBird HTTP 200 auf `/health/ready`; von extern (z. B.
+   Hetzner) mit gesetztem Host-Header 403; Antwort mit HSTS-Header. Im
+   Ingress-Log die tatsächliche Quell-IP des NetBird-Clients ablesen und
+   danach entscheiden, ob `192.168.0.0/16` enger werden kann.
+5. Über den Ingress: Bootstrap-Login erzwingt Passwortwechsel; synthetische
    Kampagne mit **ausgeschaltetem** Öffnungstracking (UI-Vorgabe ist an!),
    Mailer im Review als deaktiviert; synthetischer Klick über Port-Forward
-   auf 8081; CSV-Export stimmt.
-5. Switchover (nur bei 2 Instanzen): Nutzer führt `kubectl cnpg promote` aus;
+   auf 8081; CSV-Export stimmt. Keine CSRF-Fehler (prüft `trusted_origins`).
+6. Switchover (nur bei 2 Instanzen): Nutzer führt `kubectl cnpg promote` aus;
    App wird ohne Neustart wieder ready, Klickdaten bleiben. Bisher nicht
    getestet: ob Ruphish den Pool nach Primärwechsel selbst erneuert.
-6. **Restore:** neuestes Backup per barman-cloud in einen Wegwerf-LXC auf u22
+7. **Restore:** neuestes Backup per barman-cloud in einen Wegwerf-LXC auf u22
    (nie im Cluster, `docs/learnings/restore-klon-ueber-vpn.md`) zurückspielen und dasselbe
    Image per Podman dagegen starten: Schema-Prüfung besteht, Login mit
    geändertem Passwort, Klick und CSV vorhanden. Physischer Restore erhält
@@ -124,6 +156,11 @@ bestehen und wird nach Entscheidung des Nutzers gelöscht; Backups laufen
 dann nicht mehr, der Bucket bleibt bis zur Löschfrist.
 
 ## Risiken
+
+- Die Admin-Anmeldung ist aus LAN und NetBird erreichbar statt nur per
+  Port-Forward. Schutz: Allowlist, starkes Passwort nach Bootstrap,
+  Login-Limiter von Ruphish. Kein OIDC in dieser Phase.
+- Session-Cookies ohne `Secure` (siehe Aufbau); HSTS ist die Abhilfe.
 
 - PostgreSQL-Hostname/SAN oder CA-Pfad passt nicht: App bleibt not-ready
   (fail-closed), kein Datenverlust; Korrektur im PR.
