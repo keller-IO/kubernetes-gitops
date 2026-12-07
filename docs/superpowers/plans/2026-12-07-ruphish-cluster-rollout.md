@@ -1,8 +1,10 @@
 # Ruphish im Cluster: interner Betrieb ohne Versand
 
 **Status:** Manifeste unter `apps/base/ruphish/` und `apps/overlays/main/ruphish/`
-am 07.12.2026 erstellt, lokal validiert, **nicht gemergt**. Es fehlt nur
-`backup-s3.sops.yaml` (Garage-Key). Abweichungen vom Entwurf: PSA `enforce`
+am 07.12.2026 erstellt und lokal validiert. Garage-Bucket `backup-ruphish`
+mit Key `backup-ruphish` (nur RW, Quota 20 GiB nach Runbook-Standard statt
+10 GiB) am 07.12. auf Nutzerauftrag angelegt; curl-Prüfung: eigener Bucket
+PUT/GET/DELETE 200/200/204, `backups` LIST 403. Abweichungen vom Entwurf: PSA `enforce`
 baseline mit warn/audit restricted wie bei expense-tracker (CNPG-Jobs nicht
 geprüft); kein DNS-L7-Filter (Suchdomänen); Probes per `httpGet` auf 3333,
 weil der Admin-Listener ohnehin auf der Pod-Adresse lauscht; CNPG-Image
