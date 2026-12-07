@@ -1,0 +1,13 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: ruphish-pg
+  namespace: ruphish
+spec:
+  schedule: "0 40 2 * * *" # 6-field (Sekunden zuerst): taeglich 02:40, versetzt zu expense-pg (02:20)
+  # Schreibruhiger Cluster: Standby-Backup endet sonst in unarchiviertem WAL
+  # (docs/learnings/cnpg-standby-backup-unarchived-wal.md).
+  target: primary
+  backupOwnerReference: self
+  cluster:
+    name: ruphish-pg

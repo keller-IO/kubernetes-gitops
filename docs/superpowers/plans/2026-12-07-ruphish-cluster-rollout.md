@@ -1,6 +1,13 @@
 # Ruphish im Cluster: interner Betrieb ohne Versand
 
-**Status:** Entwurf 07.12.2026, **nicht freigegeben**. Nichts davon ist umgesetzt.
+**Status:** Manifeste unter `apps/base/ruphish/` und `apps/overlays/main/ruphish/`
+am 07.12.2026 erstellt, lokal validiert, **nicht gemergt**. Es fehlt nur
+`backup-s3.sops.yaml` (Garage-Key). Abweichungen vom Entwurf: PSA `enforce`
+baseline mit warn/audit restricted wie bei expense-tracker (CNPG-Jobs nicht
+geprüft); kein DNS-L7-Filter (Suchdomänen); Probes per `httpGet` auf 3333,
+weil der Admin-Listener ohnehin auf der Pod-Adresse lauscht; CNPG-Image
+`18.7-…-system-bookworm` per Digest, weil das In-Tree-Barman die
+barman-cloud-Werkzeuge braucht (fünfter Kandidat für die Plugin-Migration vor CNPG 1.31).
 Entscheidungen des Nutzers am 07.12.: 2 CNPG-Instanzen, Admin über internen
 Ingress (NetBird), DB-Netzpolicy erst im zweiten PR, Garage-Bucket legt der
 Nutzer an, Registry `registry.jit-creatives.de`, Host `ruphish.jit.services`.

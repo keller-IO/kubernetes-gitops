@@ -1,0 +1,34 @@
+# Pull-Secret fuer registry.jit-creatives.de/jit/container-rebuilds (Deploy-Token kellerio-pull,
+# nur read_registry). Kopie aus apps/base/kimai (07.12.2026).
+apiVersion: v1
+kind: Secret
+metadata:
+    name: gitlab-registry
+    namespace: ruphish
+type: kubernetes.io/dockerconfigjson
+data:
+    .dockerconfigjson: ENC[AES256_GCM,data:yU0TZIi5xQ7tExvc6ZcKAVAQgYl5aR51Qolk77GVM+8kzuWgnXsjYTpUeBCfwHqORDag+e3zQx19X6TD+fdI//hAo90cZWTxxSbkL1h7g88sr7eJCqMrOvrxhtDe/DWVR/vlaiZgoEt7X4dx0DIWAFgAHYHpQGLaIbYftelckYQ4EqT757fhIu+LcukXEO1QmWj+5Ddkcm5YzYsV+8QkwfWBhA8xAMm0Mad1NrJUewd4y/Mi6XgGQi74p8rhlUYZWk5WKGNccyOjkiQ1Dr6F0kMmmlMHjwJMMDh3K3oQUOLbGRUy,iv:83ulj6zx5un7qdnyeoYp4NbNO7Jr2BT2+4hqM9MjsQQ=,tag:ZMdrbeGA3dc7K1pepfH3Uw==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA3aENKUGRTM09OZk80ZGVN
+            NE5Wd2N4U2ZlNU5DK25DREp3RnRVenN4TmhzCjQ2d212RWlsMVUxVi9qTWxTNncr
+            MnMyZDdaaGJzSVZHeExQKzM3Y2I1d1kKLS0tIGtjcUZQWFhrZHJHT2ZaRmRZSFJG
+            dCtYWFhZakkxTEVzYklaVmpheUZQSEUKMEBTVcVLv4DrXTUrpGZVgTSBHLw67F0q
+            VSkpUhmuiM5ueU4G9DV5tcJRDDf7JAG992CZXVnNxNTpPuZe9DD+Bg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age17x04ga87qyu9lzcuja9k83z90veew9cez7jusul4y5xyr09xaejs9rq755
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBnMEMzdGRnNmZ0OU1abzdW
+            WlNpMFBxVnB6VzlLdnJJNDVJSUVsVWU4MlVBCmFPOHZUL0FtZTVSb05VTnpkdUxM
+            TjZLc2ZMRXprV0RpQytmUEp2eWpQUkEKLS0tIFZZVERKTXA2dWZtc3FMN0xWbTVI
+            OGdPMThCTFkrYkx3OXQzVnpvMy96VDAKB6ilc35aYnfHXs1HNJNiqlfZ4w2X/Jfw
+            /WYlRJvoL5Y15EM0xeDVU7zzzwZUvpE5nJqIkoYn9UjmiZ3zxqPnTA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1hjq0mgzc2npw9lhtwr49qqrfvkxzc2ss8qu7e06fk5n84qm7xs7qrgxfxa
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-07T15:00:42Z"
+    mac: ENC[AES256_GCM,data:5ao5jo0mHNksCd5N+McqrK6k4XYUKfhFNEvWS/HxOpM3Ai+ZTmjYxqhb6S7mLL38OfQTRNbRpfAJNXjl5Pz4T8La8+PCoHTyI78Ab6az97DBON7DPCeDiUYxK6SOYrns0lNwSzoFjdSsy1dDnQIxjhtuZwr5lnARUDCOVcZ4E6I=,iv:PhC0zvSQLg/YUfme+g0CYQlfBVeHcF/n+tTbdPQ8kz0=,tag:s9VaMVsb/nqi1nC06PHreg==,type:str]
+    version: 3.13.3

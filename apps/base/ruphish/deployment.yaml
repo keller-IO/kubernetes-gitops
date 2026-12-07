@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ruphish
+  namespace: ruphish
+  labels:
+    app.kubernetes.io/name: ruphish
+spec:
+  replicas: 1
+  # Zwei gleichzeitige Instanzen auf derselben DB sind nicht getestet; der
+  # Pilot hat nur Ersatz nach SIGTERM abgenommen.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ruphish
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ruphish
+      annotations:
+        kubectl.kubernetes.io/default-container: ruphish
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      imagePullSecrets:
+        - name: gitlab-registry
+      containers:
+        - name: ruphish
+          # Geprueftes Pilot-Artefakt, unveraendert gepusht am 07.12.2026
+          # (docs/runbooks/ruphish-pilot.md). Neue Version nur nach neuem Pilotlauf.
+          image: registry.jit-creatives.de/jit/container-rebuilds/ruphish:git-9a7862819653@sha256:bb30b942917afffbac1f45349414f48de382f5f0ca8aac03a079ce8f28cbb1e6
+          imagePullPolicy: IfNotPresent
+          args: ["--config", "/etc/ruphish/config.json", "--disable-mailer"]
+          env:
+            - name: RUPHISH_PG_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: ruphish-pg-app, key: password }
+            # Nur fuer den ersten Start; danach Passwort in der UI aendern (Pilotfall).
+            - name: GOPHISH_INITIAL_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: ruphish-bootstrap, key: GOPHISH_INITIAL_ADMIN_PASSWORD }
+            - name: GOPHISH_INITIAL_ADMIN_API_TOKEN
+              valueFrom:
+                secretKeyRef: { name: ruphish-bootstrap, key: GOPHISH_INITIAL_ADMIN_API_TOKEN }
+          ports:
+            - name: http
+              containerPort: 3333
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # Pilot: 25-48 MiB, browsergetrieben bis 88 MiB (Limit dort 512 MiB).
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - { name: config, mountPath: /etc/ruphish/config.json, subPath: config.json, readOnly: true }
+            - { name: db-ca, mountPath: /etc/ruphish/db-ca, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: config
+          configMap: { name: ruphish-config }
+        - name: db-ca
+          secret:
+            secretName: ruphish-pg-ca
+            items:
+              - { key: ca.crt, path: ca.crt }
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 32Mi }

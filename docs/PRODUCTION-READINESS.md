@@ -56,9 +56,13 @@ Schnellstart-Checkliste (Reihenfolge):
   [Lokales Runbook](runbooks/ruphish-pilot.md).
 - Keine Registry-Veröffentlichung, Kubernetes-Ressourcen, echten Empfänger,
   öffentlichen Domains/Zertifikate oder SMTP-Freigaben angelegt.
-- Später separat: CNPG/Garage, tatsächliche Cluster-Netzisolation,
-  Registry-Push/Signierung, Retention/Dimensionierung, GitOps/CI/Rollout
-  und Kampagnenfreigabe.
+- 07.12.2026: Image unverändert nach `registry.jit-creatives.de/jit/container-rebuilds/ruphish`
+  gepusht (Digest = geprüfter Digest, nicht signiert). Cluster-Manifeste
+  (CNPG 2 Instanzen, Garage-Backup 30d, App-Pod-Policy, interner Ingress
+  `ruphish.jit.services`) vorbereitet, nicht gemergt; wartet auf Garage-Key
+  `backup-ruphish`. [Plan](superpowers/plans/2026-12-07-ruphish-cluster-rollout.md).
+- Später separat: Netzpolicy der CNPG-Pods (nach Beobachtung), Signierung,
+  Löschfrist, öffentliche Landingpage/SMTP und Kampagnenfreigabe.
 
 ## 1. Bootstrap & Talos
 
