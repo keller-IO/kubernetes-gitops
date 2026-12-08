@@ -1,7 +1,7 @@
 # KellerIO-Clusterinspektion vom 08.12.2026
 
 Lesende Momentaufnahme ab 05:53 CET, ursprünglicher Git-Soll `25fafc2`.
-Autorisierter Verzeichnisabgleich 06:27–06:28 CET; nachfolgende GitOps-Abnahme
+Autorisierter Verzeichnisabgleich 06:27–06:33 CET; nachfolgende GitOps-Abnahme
 bei `5d1ebed` ([PR #564](https://github.com/keller-IO/kubernetes-gitops/pull/564)).
 Die Alarmhistorie umfasst 06.12. 04:54 bis 08.12. 04:54 UTC.
 Keine manuellen Clusteränderungen, Backup-Auslösungen oder Testnachrichten.
@@ -143,17 +143,18 @@ wrk4 hat die höchste Node-Rootfs-Belegung mit 76,9 % und 8,7 GiB verfügbar.
 
 Nach ausdrücklicher Freigabe wurde der Admin-Zugang ausschließlich lesend für
 zeitlich begrenzte `du`/`df`-Messungen in vorhandenen Pods verwendet. Alle 55
-aktiven Claims wurden gemessen: 53 vollständige Volume-Roots und zwei
-Teilansichten per `subPath` (CrowdSec und Kimai). Goloom wurde über den exakt
-zugeordneten vorhandenen RBD-Mount im CSI-Pod desselben Workers gemessen,
+aktiven Claims wurden mit vollständigen Volume-Roots gemessen. Goloom,
+CrowdSec und Kimai wurden über die exakt zugeordneten vorhandenen RBD-Mounts
+im CSI-Pod desselben Workers gemessen,
 nach Bestätigung der RBD-Gerätezuordnung und passenden Dateisystemkapazität.
 Keine neuen Pods oder Mounts, kein Durchlaufen gemeinsamer Host-Dateisysteme.
 
 - Alle 55 `df`-Dateisystemkapazitäten stimmen bytegenau mit Kubelet überein.
 - Bei vollständigen Volume-Roots beträgt der Unterschied `du` zu unmittelbar
-  folgendem `df` höchstens 8 KiB. Bei den zwei Teilansichten liegen nur die
-  sichtbaren Verzeichnisse vor: CrowdSec 12 KiB, Kimai 436 KiB; beide jeweils
-  24 KiB unter der Dateisystembelegung. Das ist kein vollständiger Root-Abgleich.
+  folgendem `df` höchstens 8 KiB. Die zunächst nur per `subPath` sichtbaren
+  Verzeichnisse wurden ergänzt: CrowdSec vollständiges `du` 32 KiB gegen
+  36 KiB `df`/Kubelet, Kimai 456 KiB gegen 460 KiB. Die Teilansichten waren
+  jeweils 20 KiB kleiner als der vollständige Volume-Root.
 - Bei 54 von 55 Claims unterscheidet sich `du` höchstens 92 KiB von Kubelet.
   VictoriaMetrics: Kubelet 10.432.876.544 B um 06:26:05 CET, `du`
   10.410.151.936 B etwa 80–110 Sekunden später (21,67 MiB bzw. 0,22 % weniger).
