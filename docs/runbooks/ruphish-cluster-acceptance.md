@@ -1,0 +1,87 @@
+# Ruphish: interne Cluster-Abnahme
+
+Stand: 08.12.2026. Nur interner Betrieb, synthetische Daten, Mailer deaktiviert.
+Keine Freigabe für echte Empfänger, SMTP oder öffentliche Landingpages.
+
+## Read-only-Nachweise vor dem RBAC-Fix
+
+Geprüft mit `keller-kubernetes` und einem internen HTTPS-GET:
+
+| Prüfung | Ergebnis |
+|---|---|
+| ArgoCD `argocd/app-ruphish` | Synced/Healthy; verglichene Revision `5d1ebeda34827ac13ea95a783c46256fdd2f1dad` |
+| App und CNPG-Pods | 3/3 bereit, Primary `ruphish-pg-1`, Standby `ruphish-pg-2`, verschiedene Nodes |
+| App-Neustarts | Vier beim Erststart am 07.12.; vorheriger Exit 15:21:25Z mit Fehler beim Öffnen/Upgrade der DB; Primary startete PostgreSQL um 15:21:40Z, App läuft seit 15:22:12Z |
+| Readiness | Event vom 08.12. 05:06:03Z: HTTP 503; Ursache noch ungeklärt, kein Beleg für defekte Probe |
+| HTTPS `/health/ready` | 08.12. 05:35Z: 200, `cache-control: no-store`, HSTS `max-age=31536000; preload`; reguläre Zertifikatsprüfung aktiv |
+| WAL-Archivierung | Primary-Log bis 05:31Z: erfolgreiche Archivierung nach `s3://backup-ruphish/cnpg/` |
+| Service/App-Konfiguration | ClusterIP 3333, kein Phish-Service, `--disable-mailer`, Phish auf Loopback, Image per Digest, DB-TLS `verify_identity` |
+| Ressourcen | App etwa 2m/35Mi, Primary 13m/130Mi, Standby 13m/174Mi; Momentaufnahme, keine Grundlage für ein Downsizing |
+
+Die älteren internen/externalen Zugriffstests im
+[Rolloutplan](../superpowers/plans/2026-12-07-ruphish-cluster-rollout.md)
+bleiben historische Nachweise; externes 403 wurde hier nicht neu geprüft.
+
+## Diagnoseberechtigungen und Rollout
+
+Vor dem Fix antwortet MCP für CNPG-Cluster/Backups, CiliumNetworkPolicy und
+EndpointSlice mit `Forbidden`. `Synced/Healthy` beweist deshalb weder
+Backup-Wiederherstellbarkeit noch Policy-Wirkung.
+
+Die App verwaltet Role/RoleBinding `ruphish-mcp-reader` ausschließlich in
+`ruphish`. Subject ist `kubernetes-mcp/kubernetes-mcp-sa`; erlaubt sind nur
+`get/list/watch` auf CNPG-Cluster, Backups, ScheduledBackups,
+CiliumNetworkPolicies und EndpointSlices. Clusterweite MCP-Rechte bleiben
+unverändert, Secrets und Schreibzugriff bleiben ausgeschlossen.
+
+1. PR mit bestandenem `nix develop --command just validate`, CI und Review
+   mergen. ArgoCD `app-ruphish` synchronisiert automatisch; kein manueller Apply.
+2. Per MCP `app-ruphish` auf Synced/Healthy an der Merge-Revision prüfen.
+3. Explizit Namespace `ruphish` bei allen folgenden MCP-Aufrufen setzen:
+   - `postgresql.cnpg.io/v1 Cluster/ruphish-pg`: Ready-Instanzen,
+     `ContinuousArchiving`, `LastBackupSucceeded`, Recovery Point.
+   - `postgresql.cnpg.io/v1 ScheduledBackup/ruphish-pg`: täglich,
+     `target: primary`, nicht suspendiert.
+   - `postgresql.cnpg.io/v1 Backup`: jüngstes Backup `completed`; dessen
+     `endWal` muss bereits archiviert sein. Falls `last_archived_wal` nicht
+     read-only verfügbar ist, nur mit konkretem Archive-Log des Endsegments
+     bestätigen, sonst ausdrücklich offen lassen.
+   - `cilium.io/v2 CiliumNetworkPolicy/ruphish`: App-Selector, Ingress
+     ingress-nginx/Host auf 3333, Egress nur kube-dns:53 und DB:5432.
+   - `discovery.k8s.io/v1 EndpointSlice`: App-Service zeigt auf bereiten
+     App-Pod, RW-Service auf den Primary.
+4. Internes HTTPS-GET `/health/ready` erneut prüfen, keine Login-/Kampagnen-
+   oder Mutationsschritte automatisieren.
+5. Ergebnisse mit Revision/Zeit dokumentieren. Rückbau nur per PR durch
+   Entfernen von `mcp-reader.yaml` aus der Kustomization; keine App-/DB-
+   Änderung nötig.
+
+## Noch offene Abnahme
+
+- [ ] Post-Rollout-MCP-Prüfungen einschließlich Base-Backup/endWal.
+- [ ] Hubble-Flüsse und Drops beobachten; gerenderte Policy ist kein
+  Wirksamkeitsnachweis. DB-Policy bleibt separat nach Beobachtung.
+- [ ] Externes 403 und tatsächliche Quell-IP/Allowlist erneut nachweisen.
+- [ ] Bootstrap-Passwortwechsel sowie synthetische UI/Klick/CSV-/CSRF-Abnahme,
+  Öffnungstracking AUS, nur `@example.test`.
+- [ ] Geplanter Switchover: Pool-Recovery ohne App-Neustart und Datenerhalt.
+- [ ] Physischer Restore in Wegwerf-LXC auf u22, nicht im Cluster;
+  Schema/Login/Klick/CSV prüfen.
+- [ ] Readiness-503 bei Wiederholung mit DB/Netzwerk/Node-Zustand korrelieren.
+- [ ] Cookie-Härtung separat bewerten: HSTS ersetzt kein `Secure`-Cookie
+  beim ersten HTTP-Aufruf ohne zuvor gespeicherte HSTS-Policy.
+- [ ] Credential-Rotation nach Ausgabe entschlüsselter Secrets abstimmen
+  und nachweisen: Registry-Pull, Garage-Backup, Bootstrap/API-Zugang.
+  Bootstrap-Secret-Rotation ersetzt nicht die Prüfung aktiver Zugangsdaten.
+
+## Rendern ohne Geheimnisse in Logs
+
+`scripts/render.sh` ruft KSOPS auf und kann mit lokalen Schlüsseln echte
+Secrets entschlüsseln. Nicht ungefiltert in Terminal-, Tool- oder CI-Logs
+ausgeben. Ein solcher Aufruf hat am 08.12. Secrets in die Toolausgabe
+geschrieben; keine Werte in Dokumentation oder PR übernehmen.
+
+Für Validierung `nix develop --command just validate` verwenden: dessen
+`scripts/ci/render-all.sh` erzeugt synthetische SOPS-Payloads mit einem
+temporären Testschlüssel. Die RBAC-Regressionstests rendern eine temporäre
+App-Kopie ohne Secret-Generator. Beides benötigt keine Produktionsschlüssel.

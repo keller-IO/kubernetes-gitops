@@ -13,6 +13,7 @@ resources:
   - service.yaml
   - ingress.yaml
   - network-policy.yaml
+  - mcp-reader.yaml
 
 generators:
   - ./secret-generator.yaml
