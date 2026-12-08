@@ -1,6 +1,8 @@
 # KellerIO-Clusterinspektion vom 08.12.2026
 
-Lesende Momentaufnahme ab 05:53 CET, Git-Soll `main` bei `25fafc2`.
+Lesende Momentaufnahme ab 05:53 CET, ursprünglicher Git-Soll `25fafc2`.
+Autorisierter Verzeichnisabgleich 06:27–06:33 CET; nachfolgende GitOps-Abnahme
+bei `5d1ebed` ([PR #564](https://github.com/keller-IO/kubernetes-gitops/pull/564)).
 Die Alarmhistorie umfasst 06.12. 04:54 bis 08.12. 04:54 UTC.
 Keine manuellen Clusteränderungen, Backup-Auslösungen oder Testnachrichten.
 
@@ -139,10 +141,28 @@ Ohne aktuelle Stichprobe waren Authentik-Valkey, jitmgmt-fints, Kite und
 zwei WordPress-3-Claims. Daraus allein folgt nicht, dass sie ungemountet sind.
 wrk4 hat die höchste Node-Rootfs-Belegung mit 76,9 % und 8,7 GiB verfügbar.
 
-Ein aktueller `du`/Kubelet-Abgleich bleibt offen: Der vorhandene Hermes-Lesezugang
-erlaubt kein `pods/exec`. Ein zeitlich begrenzter Messplan für 55 gemountete
-Claims ist vorbereitet; die Ausnahme für den Admin-Zugang wurde angefragt,
-ohne Bestätigung nicht ausgeführt. Alte `du`-Messungen sind keine heutigen Werte.
+Nach ausdrücklicher Freigabe wurde der Admin-Zugang ausschließlich lesend für
+zeitlich begrenzte `du`/`df`-Messungen in vorhandenen Pods verwendet. Alle 55
+aktiven Claims wurden mit vollständigen Volume-Roots gemessen. Goloom,
+CrowdSec und Kimai wurden über die exakt zugeordneten vorhandenen RBD-Mounts
+im CSI-Pod desselben Workers gemessen,
+nach Bestätigung der RBD-Gerätezuordnung und passenden Dateisystemkapazität.
+Keine neuen Pods oder Mounts, kein Durchlaufen gemeinsamer Host-Dateisysteme.
+
+- Alle 55 `df`-Dateisystemkapazitäten stimmen bytegenau mit Kubelet überein.
+- Bei vollständigen Volume-Roots beträgt der Unterschied `du` zu unmittelbar
+  folgendem `df` höchstens 8 KiB. Die zunächst nur per `subPath` sichtbaren
+  Verzeichnisse wurden ergänzt: CrowdSec vollständiges `du` 32 KiB gegen
+  36 KiB `df`/Kubelet, Kimai 456 KiB gegen 460 KiB. Die Teilansichten waren
+  jeweils 20 KiB kleiner als der vollständige Volume-Root.
+- Bei 54 von 55 Claims unterscheidet sich `du` höchstens 92 KiB von Kubelet.
+  VictoriaMetrics: Kubelet 10.432.876.544 B um 06:26:05 CET, `du`
+  10.410.151.936 B etwa 80–110 Sekunden später (21,67 MiB bzw. 0,22 % weniger).
+  Unmittelbares `df` zeigt 10.410.156.032 B, nur 4 KiB mehr als `du`.
+  Der Messzeitversatz erklärt diese kleine Differenz plausibel; aus ihr folgt
+  kein versteckter belegter Speicher. Die Messungen sind nicht atomar.
+- Fünf ungemountete Claims bleiben ohne Verzeichnisabgleich. Keine akute
+  Kapazitätsabweichung bei den aktiven Claims gefunden.
 
 **Dedizierte Prüfung aller 60 PVs:** ausschließlich dynamische Ceph-RBD-PVs,
 60 eindeutige VolumeHandles und Images; keine lokalen, hostPath-, NFS- oder
@@ -200,17 +220,26 @@ auf db11 noch vor. db12 stoppte bei Position 344 und GTID
 Das ist kein zeitlich gemessener Replikations-Lag. Weder Binlogs noch die
 Restore-Testdaten wurden gelöscht und keine Threads/Dienste neu gestartet.
 
-1. GitOps: Sentinel-Fix validieren, per PR und CI mergen, anschließend
-   ArgoCD-Sync und Auflösung des Ruphish-Fehlalarms kontrollieren.
+1. GitOps: Sentinel-Fix in PR #564 nach vollständiger CI gemergt; ArgoCD meldet
+   `infra-monitoring` Healthy/Synced bei `5d1ebed`. Die Live-VMRule enthält den
+   neuen Vergleich; der Operator bestätigt Generation 2 als angewendet.
+   vmalert lud die Regeln um 06:28:23 CET erfolgreich neu. Die direkte
+   Rules-API bestätigt um 06:31:15 CET `state=inactive`, `health=ok`, keinen
+   Auswertungsfehler und null Treffer für `CNPGWalArchivingStuck`.
 2. **db12 priorisiert separat reparieren:** Datenträger/Dateisystem aus der
    Infrastrukturverwaltung nicht löschend erweitern, freien Platz und
    Verfügbarkeit des benötigten Quellbinlogs erneut prüfen; dann den
    festgefahrenen Replica-Dienst kontrolliert wiederherstellen und beide
    Replikationsthreads, GTID-Aufholung sowie Monitoring bestätigen. Binlog-
    Größenbudget/Retention gegen Recovery-Anforderungen prüfen; im externen
-   Ansible-Restore-Test transiente Testschreibvorgänge nach Review von der
-   Binlog-Erzeugung ausnehmen. Keine GTIDs überspringen oder Binlogs ungeprüft
-   löschen. Dafür wurde kein mutierender Betriebseingriff ausgeführt.
+   Ansible-Restore-Test sind transiente Testschreibvorgänge über
+   [MR !4](https://gitlab.jit-creatives.de/jit/ansible/-/merge_requests/4) nach
+   grüner CI und unabhängigem Review von der Binlog-Erzeugung ausgenommen
+   (`--init-command='SET SESSION sql_log_bin = 0'` für jede schreibende Verbindung).
+   Diese Prävention ist gemergt, aber noch nicht ausgerollt. Acht simulierte
+   Erfolgs-/Fehlerabläufe, Shell- und Ansible-Syntaxprüfungen waren erfolgreich.
+   Keine GTIDs überspringen oder Binlogs ungeprüft löschen. Dafür wurde kein
+   mutierender Betriebseingriff ausgeführt.
 3. Ceph-Betrieb: Patchstand vereinheitlichen, CephX-Schlüssel/Tickets nach
    geprüftem Kompatibilitäts- und Rollbackplan härten; OSD-/BlueFS-Stalls und
    Gerätegesundheit untersuchen, `noout` gegen Wartungsbedarf prüfen.
@@ -219,16 +248,19 @@ Restore-Testdaten wurden gelöscht und keine Threads/Dienste neu gestartet.
    laufenden Dienste bei dieser Inspektion ändern.
 5. Notifications: Signal-Bridge-Timeout und Empfängerzustellung separat
    prüfen; für einen Testversand ist eine ausdrückliche Freigabe nötig.
-6. Storage-/Backup-Abnahme: tatsächliche Verzeichnisbelegung nach Freigabe
-   messen, authentifizierten Objektbestand und isolierten Restore prüfen.
+6. Storage-/Backup-Abnahme: Verzeichnisabgleich der aktiven Claims ist nach
+   Freigabe abgeschlossen; authentifizierten Objektbestand und isolierten
+   Restore weiterhin separat prüfen.
 
 ## Zugriff und Grenzen
 
 Die ersten ausschließlich lesenden Abzüge einschließlich SQL und Kubelet-Stats
 liefen mit der vorhandenen Kubeconfig, bevor deren Admin-Identität erkannt
 wurde. Danach wurde auf `hermes-readonly:hermes` auf hermes01 und den
-Grafana-Viewer-Datenquellenproxy gewechselt. Es wurden keine Kubernetes-Secrets
-ausgelesen und keine Ressourcen oder SQL-Daten verändert.
+Grafana-Viewer-Datenquellenproxy gewechselt. Nach menschlicher Freigabe folgten
+die oben dokumentierten lesenden Admin-Messungen und die direkte Regelabfrage
+per GET-Serviceproxy. Es wurden keine Kubernetes-
+Secrets ausgelesen und keine manuellen Ressourcen- oder SQL-Änderungen ausgeführt.
 
 Der Regel-Fix wurde direkt aus der geänderten YAML gegen VictoriaMetrics
 mit synthetischen Vektoren geprüft: Fehler-/Erfolgsalter (-1,200) ohne Treffer,
@@ -236,4 +268,5 @@ mit synthetischen Vektoren geprüft: Fehler-/Erfolgsalter (-1,200) ohne Treffer,
 Der korrigierte Ausdruck lieferte gegen die aktuellen Live-Metriken keinen
 Treffer. Damit bleiben frische echte Fehler erkennbar, auch bei Alter null.
 `nix develop --command just validate` und die unabhängige Regel-/Storage-Prüfung
-waren erfolgreich. CI und ArgoCD-Abnahme erfolgen anschließend über den PR.
+waren erfolgreich. CI inklusive Installations-/Upgrade-Tests und die
+Merge-Queue-Prüfungen waren erfolgreich; der Fix ist durch ArgoCD angewendet.
