@@ -63,6 +63,17 @@ Schnellstart-Checkliste (Reihenfolge):
   Rollout per PR. [Plan](superpowers/plans/2026-12-07-ruphish-cluster-rollout.md).
 - Später separat: Netzpolicy der CNPG-Pods (nach Beobachtung), Signierung,
   Löschfrist, öffentliche Landingpage/SMTP und Kampagnenfreigabe.
+- 08.12.2026: Read-only-Clusterprüfung: `app-ruphish` Synced/Healthy,
+  App + zwei DB-Pods bereit, internes HTTPS-Readiness 200 mit HSTS,
+  WAL-Archivierung im Primary-Log erfolgreich. Vier App-Neustarts beim
+  Erststart und ein späteres Readiness-503 sind dokumentiert, nicht als
+  Probe-Defekt bewiesen. Vollständige Cluster-Abnahme bleibt **offen**.
+  Namespace-begrenzte MCP-Leserechte für CNPG/Policies/EndpointSlices
+  werden per PR ergänzt; anschließend Backup/endWal und Live-Ressourcen
+  erneut prüfen. Hubble, UI/Klick/CSV, Switchover und Restore stehen aus.
+  Registry-/Backup-/Bootstrap-Zugangsdaten nach versehentlicher Ausgabe
+  entschlüsselter Render-Secrets rotieren und aktive Zugangsdaten prüfen.
+  [Abnahmeprotokoll und offene Schritte](runbooks/ruphish-cluster-acceptance.md).
 
 ## 1. Bootstrap & Talos
 

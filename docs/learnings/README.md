@@ -13,6 +13,9 @@ Format und Kriterien: siehe AGENTS.md → „Operational Learnings".
 
 - [Agent-Guardrails](agent-command-guardrails.md) — Agenten arbeiten via GitOps/PR;
   Live-Cluster-Zugriff bleibt read-only und CI blockiert gefaehrliche Automationsmuster.
+- [MCP-Abnahme: namespaced Rechte](mcp-abnahme-namespaced-rechte.md) —
+  Healthy ersetzt keine Backup-/Policy-Abnahme; begrenzte Leserechte statt
+  globaler RBAC-Erweiterung, Rendern ohne echte Secrets in Logs.
 - [Alertmanager-Mail durch Rspamd abgewiesen](alertmanager-mail-rspamd-rejection.md) — SMTP-Handshake und gueltige Konfiguration belegen keine Zustellung; langer Standardbetreff und fehlender Klartextteil loesten den Spamfilter aus.
 - [vmalert query bursts can exceed VMSingle's short queue](vmalert-query-queue-429.md) — kurze Queue-Timeouts koennen bei temporaeren Suchspitzen 429-Fehler erzeugen; Fehlerzaehler und VMSingle-Speicher gemeinsam beobachten.
 - [ArgoCD dauerhaft OutOfSync](argocd-dauerhaft-outofsync.md) — nicht Drift, sondern
