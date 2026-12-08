@@ -32,7 +32,7 @@ spec:
             - name: gitlab-registry
           containers:
             - name: rechnungslauf
-              image: registry.jit-creatives.de/jit/jitmgmt:2fbd5d4d # renovate: gitlab-tags
+              image: registry.jit-creatives.de/jit/jitmgmt:cbf752d1 # renovate: gitlab-tags
               command: ["python", "manage.py", "generate_due_invoices", "--dry-run"]
               resources:
                 requests: { cpu: 20m, memory: 128Mi }
