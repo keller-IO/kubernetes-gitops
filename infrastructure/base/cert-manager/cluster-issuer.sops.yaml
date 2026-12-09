@@ -28,8 +28,8 @@ sops:
             -----END AGE ENCRYPTED FILE-----
           recipient: age1hjq0mgzc2npw9lhtwr49qqrfvkxzc2ss8qu7e06fk5n84qm7xs7qrgxfxa
     encrypted_regex: ^(data|stringData)$
-    lastmodified: "2026-10-24T11:18:20Z"
-    mac: ENC[AES256_GCM,data:Hn/AQh5C3M4yu1Sn31aBUoK5jbdeESPregifQb69BzZx6enx75uTdtDBwIcU+DFcZl8ixFmE3CsablDolDaSy05dDM6crrX/9uXVW7aSxYAYIQopYgrZHTo4q2/ZPuoei8sjyei+KfWT2b7LHhV9NtKHW7yv610zr8nkSRWk2Lc=,iv:BlHZmgaoxPWWT8oSQIE7YPQfZvrHKvKm45rWw8MIcLs=,tag:wBG4XrCzwyXz85Tk/S+g6w==,type:str]
+    lastmodified: "2026-12-09T14:05:02Z"
+    mac: ENC[AES256_GCM,data:NEwh2mxypHd228IYIXRdLp2lf2I45L+A5FAWH41u5ofvYl+Ae9s2BGR9kLKscNKe7Dri74wJ4shHCPyoP+i+ABals6b4uyuOSoQTg5abSq6bSdr3RjSyOexo+f3MVkbQIVkAtQD+C9HF+cuWqrsT2wpguHz+K32W9WP6M1DFYzw=,iv:KPNxB+qc0Ouy22Pu1G3cJksDzBm+xbgSNE/aDaai9zs=,tag:O/8moAvr2PBY2N2IhFGQ0A==,type:str]
     version: 3.13.3
 ---
 apiVersion: cert-manager.io/v1
@@ -73,6 +73,7 @@ spec:
                     - jugendbeauftragter-halbe.de
                     - daec-berlin.de
                     - porga.de
+                    - wurzla.de
                     - wohngut.net
             - http01:
                 ingress:
@@ -102,8 +103,8 @@ sops:
             -----END AGE ENCRYPTED FILE-----
           recipient: age1hjq0mgzc2npw9lhtwr49qqrfvkxzc2ss8qu7e06fk5n84qm7xs7qrgxfxa
     encrypted_regex: ^(data|stringData)$
-    lastmodified: "2026-10-24T11:18:20Z"
-    mac: ENC[AES256_GCM,data:Hn/AQh5C3M4yu1Sn31aBUoK5jbdeESPregifQb69BzZx6enx75uTdtDBwIcU+DFcZl8ixFmE3CsablDolDaSy05dDM6crrX/9uXVW7aSxYAYIQopYgrZHTo4q2/ZPuoei8sjyei+KfWT2b7LHhV9NtKHW7yv610zr8nkSRWk2Lc=,iv:BlHZmgaoxPWWT8oSQIE7YPQfZvrHKvKm45rWw8MIcLs=,tag:wBG4XrCzwyXz85Tk/S+g6w==,type:str]
+    lastmodified: "2026-12-09T14:05:02Z"
+    mac: ENC[AES256_GCM,data:NEwh2mxypHd228IYIXRdLp2lf2I45L+A5FAWH41u5ofvYl+Ae9s2BGR9kLKscNKe7Dri74wJ4shHCPyoP+i+ABals6b4uyuOSoQTg5abSq6bSdr3RjSyOexo+f3MVkbQIVkAtQD+C9HF+cuWqrsT2wpguHz+K32W9WP6M1DFYzw=,iv:KPNxB+qc0Ouy22Pu1G3cJksDzBm+xbgSNE/aDaai9zs=,tag:O/8moAvr2PBY2N2IhFGQ0A==,type:str]
     version: 3.13.3
 ---
 apiVersion: cert-manager.io/v1
@@ -147,6 +148,7 @@ spec:
                     - jugendbeauftragter-halbe.de
                     - daec-berlin.de
                     - porga.de
+                    - wurzla.de
                     - wohngut.net
             - http01:
                 ingress:
@@ -176,6 +178,6 @@ sops:
             -----END AGE ENCRYPTED FILE-----
           recipient: age1hjq0mgzc2npw9lhtwr49qqrfvkxzc2ss8qu7e06fk5n84qm7xs7qrgxfxa
     encrypted_regex: ^(data|stringData)$
-    lastmodified: "2026-10-24T11:18:20Z"
-    mac: ENC[AES256_GCM,data:Hn/AQh5C3M4yu1Sn31aBUoK5jbdeESPregifQb69BzZx6enx75uTdtDBwIcU+DFcZl8ixFmE3CsablDolDaSy05dDM6crrX/9uXVW7aSxYAYIQopYgrZHTo4q2/ZPuoei8sjyei+KfWT2b7LHhV9NtKHW7yv610zr8nkSRWk2Lc=,iv:BlHZmgaoxPWWT8oSQIE7YPQfZvrHKvKm45rWw8MIcLs=,tag:wBG4XrCzwyXz85Tk/S+g6w==,type:str]
+    lastmodified: "2026-12-09T14:05:02Z"
+    mac: ENC[AES256_GCM,data:NEwh2mxypHd228IYIXRdLp2lf2I45L+A5FAWH41u5ofvYl+Ae9s2BGR9kLKscNKe7Dri74wJ4shHCPyoP+i+ABals6b4uyuOSoQTg5abSq6bSdr3RjSyOexo+f3MVkbQIVkAtQD+C9HF+cuWqrsT2wpguHz+K32W9WP6M1DFYzw=,iv:KPNxB+qc0Ouy22Pu1G3cJksDzBm+xbgSNE/aDaai9zs=,tag:O/8moAvr2PBY2N2IhFGQ0A==,type:str]
     version: 3.13.3
