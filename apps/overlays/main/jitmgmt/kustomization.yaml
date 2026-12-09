@@ -20,7 +20,7 @@ patches:
 
 images:
   - name: registry.jit-creatives.de/jit/jitmgmt
-    newTag: cbf752d1
+    newTag: 57d93ddc
 
 configMapGenerator:
   - name: jitmgmt-config
