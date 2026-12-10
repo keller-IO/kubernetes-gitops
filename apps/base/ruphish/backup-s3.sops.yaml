@@ -1,4 +1,4 @@
-# Garage-Key backup-ruphish (RW nur auf Bucket backup-ruphish, Quota 20 GiB), angelegt 07.12.2026.
+# Garage-Key backup-ruphish-20261210 (RW nur auf Bucket backup-ruphish, Quota 20 GiB).
 apiVersion: v1
 kind: Secret
 metadata:
@@ -6,30 +6,30 @@ metadata:
     namespace: ruphish
 type: Opaque
 stringData:
-    ACCESS_KEY_ID: ENC[AES256_GCM,data:QeP3QAIqHHLZu77hMtTVWd1xZczfTIaw2o8=,iv:eKoh4EqSq4k6vM/Jplh58u9QFphptg78nffH8lg4q08=,tag:a50vduQYFfq4Z875N2oVXQ==,type:str]
-    SECRET_ACCESS_KEY: ENC[AES256_GCM,data:x6G6xlHaIiCpYiQm/V6I/psBy5nEwj9u0fZPUychKjdzWufJTC2ApI7xngZM+J9UvHjnG6ywBtY3pKbfmeS90Q==,iv:SPQmWiroez/WuAEm8Vt9bpWRe4CPNCii88cJ0euejsQ=,tag:In8rRw9bAIePy8efVGsW6g==,type:str]
-    region: ENC[AES256_GCM,data:QHgmGoNXqg2zmQgf0Ig=,iv:T0CUtYxhRNKBBYaFL+vPOdHceyuReAAfJmJ1VOgsZrs=,tag:xf1YZNAS4MNWE8tzlk9bWg==,type:str]
+    ACCESS_KEY_ID: ENC[AES256_GCM,data:CEnOB635AjZzxKNPnvy0JhjKH7owpidvsSw=,iv:AEtDc4DyU83wh3KJwmEFzSLHoQSjYTIXOPvLBtx4qhw=,tag:cy9Q6QB2cyBRnYKp5wv8mA==,type:str]
+    SECRET_ACCESS_KEY: ENC[AES256_GCM,data:m7o1l0/Fsny03MSUJiQHUuN1hQ5ZpH5HfxM+pgRlPTYSpTEMVaxg5a7lcWOkMq9LqH+1XB53y2JNfCnwKk22gw==,iv:MHXYxiyuZ8ht9kprXV7CxqkeTsBCHVRMeFZYGZ3owM8=,tag:KosCLnXQ7R9NMxlH9eayYA==,type:str]
+    region: ENC[AES256_GCM,data:ukLjbRXcmMTRpMSMNlM=,iv:xCCn1kGCeLOTUxpM8fRb5L7wC9R95v1rOLlvGFS5yX4=,tag:vbWvXahCodrsduNojzdO2w==,type:str]
 sops:
     age:
         - enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBaT3BaZnl2bm40QVp3V3c4
-            Z2FIMUpkTEJZNkR6UWtzSEpyeTlHaDJwTEVrCjk5YXdINnRNcEpvTDZXZmYvb2dK
-            LzJ0RkhqWUR2UEhmVUQ3Vm9BbFRTNHcKLS0tIC9WS3hvYS82b3J6YVlMTTB5Ymtv
-            Vk5FYjRvckxGTkJNMFJnWVNRKzRKWVkKISxA8Yewm/cLnYb3sysilHmKbtQpCG8Y
-            j34bOrltFWVOwyVgB4WjbUnpddVHLLLGwvcUz7pjrGm+IHblT16F5A==
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBIc0JXQlFlYjR2eDJ6bEkx
+            SnZBNndUbklZcXlKYnBHVjd0YmdNMDZmUUhvCktOYVJoSE4yVS9pRG1NZlVqWDQz
+            c1VUMlQ1bXF1dnpVTGtmSzhOTGh6R1kKLS0tIDloTlA2RlBQclJsdWlxR2tFNURV
+            VUU2dW1vQ2VvTHozQ1d4dFJzZFA5NmMKQa/wE2xkjfFTlt2lCRBHdP12mu41HvgZ
+            WtlZFWX+QWZiSZsLFr+oW3QeuIP2vvqWWqL2uDRZe6Y2wHQgSp56aw==
             -----END AGE ENCRYPTED FILE-----
           recipient: age17x04ga87qyu9lzcuja9k83z90veew9cez7jusul4y5xyr09xaejs9rq755
         - enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBpV2NpdG9pL3czWFdXcUN5
-            NUtHUVp3ZEhqQk9sMGFMenJMenMwd2VPcDFNCjJxdTBKeXpiQlh6b3VTRWh1aGNy
-            ZzhjUXJKbmhzSWZjRTNsQlBsclBhTUUKLS0tIGV4dXA3eVN3TGFEYnkvZFlpQlg1
-            bHpOMjIyY3lXZ3RDTC9GM0pBSEp2VkkK4lVLeNr13r9sRVpmyWI1FlfBePodOAvp
-            jhUgBlAG0Rp7MvxUZI6HoUihwpDSvY6DeztvqSJdWKmCAV+EQJBsGw==
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBzY2FmVmVtSWowOEJ1Qmly
+            WDlZOU5qTFgyZkl2YVg3UU1LL1dSaXdoYUFJCmhsTjdVZE9tZDVGdUM5clNlK2Vv
+            QWpwcG1ncjlYd1g5Ymp3a3RDYTU1aEkKLS0tIEtOT2xPRE5hZTVYbWdXcnVWQmJw
+            NzVOSmNEVEFjU1FhdHppc1RtSTE4WlUKAFT/qKFIxoFFxakzf83lSRM8+RAH9ISu
+            NSu7VtiMyak4AsIzuRgKA2JirPdodIhTDjKE+JU+wfDEP4Rb4IrccQ==
             -----END AGE ENCRYPTED FILE-----
           recipient: age1hjq0mgzc2npw9lhtwr49qqrfvkxzc2ss8qu7e06fk5n84qm7xs7qrgxfxa
     encrypted_regex: ^(data|stringData)$
-    lastmodified: "2026-12-07T15:05:07Z"
-    mac: ENC[AES256_GCM,data:zTCPHR/uPRFsD4gh07+D7WycXCF0LOCWs9yipeJ06W7CkD27pJCt5j5D2UC2Z56dC8+2mru/pfkc+C8TnPEOZZE4GRrDa2k6MK1ghooWl4ydhijdGwtFVb2E/F/Mk79PNKJe8steEDgjb0Me5p/NlhDHzedOyBoeTvpeao7LdVY=,iv:hDsFp89kjwhyxrKduOM1Bn1wiIc2t9a9YU3X2EZq2rY=,tag:bw4AX3Dz34PNBmvJyoG+rw==,type:str]
+    lastmodified: "2026-12-10T07:51:29Z"
+    mac: ENC[AES256_GCM,data:3SaqKrxhEe2fpewfuTYAqiUPna7AO+y3VivwII92uUtUuzQrD5Qrb7wBqH2NnQzTrUMm2qkKo7vBNr6jyB9k01ZknxqBb1m+i44RMdGb7fdmTZQ5kuG1r5bLxDnIIPMINJSJVFZ3YEUeySKpeZO547btZfTQoYE13spQdS3WdDw=,iv:mrMbPwpSjLSOtqr0J5LHZeWZjdmpqtNot01EtBsdlGE=,tag:8XAebdlTV6Cz7lo1LV/XpA==,type:str]
     version: 3.13.3
