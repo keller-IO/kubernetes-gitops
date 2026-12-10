@@ -144,6 +144,34 @@ Switchover und Readiness-Abnahme bleiben **offen**. Die beiden hier
 genannten Backups liegen vor den aktiven App-Rotationen und dürfen nicht
 als deren Restore-Nachweis verwendet werden.
 
+### Readiness-Diagnose: begrenzter Befund 10.12., 18:53Z
+
+App-Pod unverändert, weiterhin vier historische Erststart-Restarts.
+Readiness-Event nun 56, zuletzt `2026-12-10T18:49:43Z`.
+Kubelet prüft alle 10 s mit 2 s Timeout; der Application-Service hat
+unabhängig davon eine interne 1-s-Deadline einschließlich Poolzugriff.
+Im Repository kein zweiter konfigurierter wiederkehrender Health-Aufrufer
+gefunden; lokale Pilot-Aufrufe sind keine produktiven Monitore.
+Manuelle/externe Aufrufer und externe Gatus-Konfiguration bleiben unbewiesen.
+
+Node `kellerio-wrk5` Ready, keine Memory-/Disk-/PID-Pressure gemeldet.
+Read-only-SQL um 18:53Z: zehn App-Verbindungen idle/ClientRead, keine
+aktive Warteklasse in dieser Momentaufnahme. Dies lag **nicht** im
+Fehlerfenster und schließt Pool-/Storage-Probleme nicht aus.
+In den untersuchten 24-h-Primary-Logs keine ERROR/FATAL/PANIC-Records;
+289 abgeschlossene Checkpoints, längster 22,219 s. Der jüngste Checkpoint
+vor dem Fehler endete um 18:49:30.836Z (Dauer 7,607 s), also rund 12 s
+vor der letzten Probe-Störung. Eine bloße Checkpoint-Überlappung erklärt
+damit nicht alle beobachteten Fehler.
+
+Standby-Logs enthalten 22 WAL-Receiver-Verbindungsfehler (SQLSTATE 08006);
+beide Instanzen aktuell bereit. Deren Ursache und Einfluss sind nicht
+nachgewiesen; keine Gleichsetzung mit dem App-503.
+Die vorhandene boolesche Health-Antwort trennt Semaphore-Overlap,
+Storagefehler, Deadline und Lifecycle nicht. Deshalb als nächsten Schritt
+den geplanten semantikerhaltenden Diagnose-Patch testen, nicht pauschal
+Timeouts erhöhen. Readiness bleibt **OFFEN**, kein Ursachenfix behauptet.
+
 ## Rendern ohne Geheimnisse in Logs
 
 `scripts/render.sh` ruft KSOPS auf und kann mit lokalen Schlüsseln echte
