@@ -1,5 +1,3 @@
-# Pull-Secret fuer registry.jit-creatives.de/jit/container-rebuilds (Deploy-Token kellerio-pull,
-# nur read_registry). Kopie aus apps/base/kimai (07.12.2026).
 apiVersion: v1
 kind: Secret
 metadata:
@@ -7,28 +5,28 @@ metadata:
     namespace: ruphish
 type: kubernetes.io/dockerconfigjson
 data:
-    .dockerconfigjson: ENC[AES256_GCM,data:yU0TZIi5xQ7tExvc6ZcKAVAQgYl5aR51Qolk77GVM+8kzuWgnXsjYTpUeBCfwHqORDag+e3zQx19X6TD+fdI//hAo90cZWTxxSbkL1h7g88sr7eJCqMrOvrxhtDe/DWVR/vlaiZgoEt7X4dx0DIWAFgAHYHpQGLaIbYftelckYQ4EqT757fhIu+LcukXEO1QmWj+5Ddkcm5YzYsV+8QkwfWBhA8xAMm0Mad1NrJUewd4y/Mi6XgGQi74p8rhlUYZWk5WKGNccyOjkiQ1Dr6F0kMmmlMHjwJMMDh3K3oQUOLbGRUy,iv:83ulj6zx5un7qdnyeoYp4NbNO7Jr2BT2+4hqM9MjsQQ=,tag:ZMdrbeGA3dc7K1pepfH3Uw==,type:str]
+    .dockerconfigjson: ENC[AES256_GCM,data:IS2+ihkVeJmHx6LuD15ShaLo9MapU+aoiv/tj16qm7Xj7b0u1jChe/0Ti8SVYZVgJEpdyjwkhPWiKhl7V0WHOjXO04mhE4i0wlDklYQ2f3qi5+xH3gF03bFBiyy3lkOpYi7w8cNys9x9GylJwmRqoXuTdOoViN0uZh4pjIkQZZMsKrpwmK3JnYhWSUU2DcNjv0lnM2jCkxvm/6UrfmOYJawiSvxAOpWIO+Djf+7YSDh/UyCyC7pe3oC6+akmGiEqHs3fbLoFlIVK45H62CtAYBedEKo3Iimus7+aKUU4QhzBc8+6CnxqPwqDhS2eET9p4Wizd/iJeBYzqgXhqbJuxhTWuqf66sLI,iv:Lx8BLLZtoHgRoFMcFe8HkIUckYKzE/5gOoEQLKR9pTQ=,tag:vZPKsx/BWZ/U8/s4+NzTwA==,type:str]
 sops:
     age:
         - enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA3aENKUGRTM09OZk80ZGVN
-            NE5Wd2N4U2ZlNU5DK25DREp3RnRVenN4TmhzCjQ2d212RWlsMVUxVi9qTWxTNncr
-            MnMyZDdaaGJzSVZHeExQKzM3Y2I1d1kKLS0tIGtjcUZQWFhrZHJHT2ZaRmRZSFJG
-            dCtYWFhZakkxTEVzYklaVmpheUZQSEUKMEBTVcVLv4DrXTUrpGZVgTSBHLw67F0q
-            VSkpUhmuiM5ueU4G9DV5tcJRDDf7JAG992CZXVnNxNTpPuZe9DD+Bg==
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBrdGtCMityTjhBZ1BHQ0dL
+            d2FJVEhDN2c4S3h5S0pUODAwd1lTRlo5MjFvCmsvL056ZHBBWGZQUU5DclY4cmxz
+            MURYZlo1eXhwVFJQUDFFWG9GTnpSNGcKLS0tIGltTENKMkZnSHZKVkp2VmQwSlVO
+            OXl2b0FYZUUyUGxveGpUTCtZUXc1cWsKObXl1ly6pBMphCkh3KaO1iXHhn5faH9t
+            6gIcZ54CVWVCzup9rbVpri1oFDT9HXyi1UopZMeMffDtiIOZhCF6jA==
             -----END AGE ENCRYPTED FILE-----
           recipient: age17x04ga87qyu9lzcuja9k83z90veew9cez7jusul4y5xyr09xaejs9rq755
         - enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBnMEMzdGRnNmZ0OU1abzdW
-            WlNpMFBxVnB6VzlLdnJJNDVJSUVsVWU4MlVBCmFPOHZUL0FtZTVSb05VTnpkdUxM
-            TjZLc2ZMRXprV0RpQytmUEp2eWpQUkEKLS0tIFZZVERKTXA2dWZtc3FMN0xWbTVI
-            OGdPMThCTFkrYkx3OXQzVnpvMy96VDAKB6ilc35aYnfHXs1HNJNiqlfZ4w2X/Jfw
-            /WYlRJvoL5Y15EM0xeDVU7zzzwZUvpE5nJqIkoYn9UjmiZ3zxqPnTA==
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBhekpDTnBwVXRhQjRPSEZu
+            ZnFZcXZqS2ZiM0NKRzVJV1ljT3QzUS9oVVI0Cm13WFFxMnErcGpQUjEwYUgvTEZs
+            WEtXQUMvTjF4SC95ZW41eG56a2QzY2sKLS0tIFZFOVdvcDc1QkJUU2ZhYmtqbFg4
+            c0JTTjZnQUlTR3kreFFQUXcvMHl5MDAKmxKFDbJyGyhLtHfnqR9qS6Xwpfd8mpff
+            QLMbqhH3jamXZYlRDBsvmhshCQwzlmPK0bY0/8UT3rQjJSt5gbAiLw==
             -----END AGE ENCRYPTED FILE-----
           recipient: age1hjq0mgzc2npw9lhtwr49qqrfvkxzc2ss8qu7e06fk5n84qm7xs7qrgxfxa
     encrypted_regex: ^(data|stringData)$
-    lastmodified: "2026-12-07T15:00:42Z"
-    mac: ENC[AES256_GCM,data:5ao5jo0mHNksCd5N+McqrK6k4XYUKfhFNEvWS/HxOpM3Ai+ZTmjYxqhb6S7mLL38OfQTRNbRpfAJNXjl5Pz4T8La8+PCoHTyI78Ab6az97DBON7DPCeDiUYxK6SOYrns0lNwSzoFjdSsy1dDnQIxjhtuZwr5lnARUDCOVcZ4E6I=,iv:PhC0zvSQLg/YUfme+g0CYQlfBVeHcF/n+tTbdPQ8kz0=,tag:s9VaMVsb/nqi1nC06PHreg==,type:str]
+    lastmodified: "2026-12-10T07:55:43Z"
+    mac: ENC[AES256_GCM,data:LgTklLsPmJLF3usbMCDNwWW2raa1wpxOExRKvPc19p9hiiNWUYIGqoUV7MiaLs8UDFuPhlPcnR+AsFc/AlGaggeE9DQVn3bVtzvLbtZK9EHfNCCJWv9eXas+FrmufNbh80ibkyx4/VLmLu/U6XEtJ3GSIQVLmsiZb50wTVdVR8g=,iv:mgYvP4v/svvppBMv5TGfVz4M4JGHrUUQqnjJQmdgVYA=,tag:cG3NM5A9x89xt8OcCwLFLg==,type:str]
     version: 3.13.3

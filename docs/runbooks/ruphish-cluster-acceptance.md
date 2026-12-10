@@ -74,6 +74,47 @@ unverändert, Secrets und Schreibzugriff bleiben ausgeschlossen.
   und nachweisen: Registry-Pull, Garage-Backup, Bootstrap/API-Zugang.
   Bootstrap-Secret-Rotation ersetzt nicht die Prüfung aktiver Zugangsdaten.
 
+## Incident-Zwischenstand 10.12.2026: Credentials
+
+Incident `ruphish-prod-abnahme`, Planpaket bestätigt. Noch kein Rotations-PASS:
+
+- Vergleich der entschlüsselten Auth-Tupel ausschließlich im Prozess:
+  Ruphish, Kimai und Roundcube identisch; Expense-Tracker und beide
+  jitmgmt-Umgebungen abweichend, deshalb unverändert.
+- GitLab-Projekt `jit/container-rebuilds` (55): alter Deploy-Token
+  `kellerio-pull` (5). Ersatz jeweils nur `read_registry`:
+  `kellerio-ruphish-20261210` (8), `kellerio-kimai-20261210` (9),
+  `kellerio-roundcube-20261210` (10). Gepinnte Manifeste jeweils HTTP 200
+  und SHA-256 passend, unabhängig vom lokalen Image-Cache.
+  Heimische Docker-/Containers-Authdateien fehlen. Externe unbekannte
+  Nutzer sind damit nicht ausgeschlossen; vor Widerruf weiter abklären.
+- Garage-Key `backup-ruphish-20261210`: ausschließlich RW auf
+  `backup-ruphish`, kein Owner. Eigene neue Testmarke PUT/GET 200,
+  identischer Inhalt, DELETE 204; LIST auf `backups` 403.
+- Dieses PR-Paket ändert nur verschlüsselte Zugangsdaten, keine Image-Digests,
+  Pods oder Backup-Zeitpläne. Nach Merge Argo-Sync und tatsächlichen
+  Credential-Wechsel prüfen, CNPG-Cache neu laden, frisches Primary-Backup
+  und End-WAL belegen. Erst dann alte Credentials widerrufen/negativ testen.
+- Passwort/API sind noch nicht rotiert. Ein Backup für den S3-Cutover ist
+  **kein** endgültiger Restore-Nachweis: nach aktiven Rotationen und deren
+  Restart-Negativtests ein weiteres Backup erstellen.
+
+### CNPG 1.30.2: S3-Credential-Reload
+
+Ein Secret-Update allein ist kein verlässlicher Refresh des Barman-Caches:
+`UsesSecret` umfasst in dieser Version nicht die S3-Credential-Selektoren.
+Nach angewandtem Secret den dokumentierten `cnpg reload` für
+`ruphish/ruphish-pg` verwenden. Wenn das Plugin fehlt, entspricht dies
+einer Aktualisierung der Cluster-Annotation `cnpg.io/reloadedAt` mit aktuellem
+Zeitstempel; nur im freigegebenen Incident ausführen, nicht als Dauerwert
+ins Git schreiben. Vorher/nachher DB-Pod-Identitäten und Neustarts prüfen.
+Keine laufenden Barman-Prozesse damit als umgestellt annehmen.
+
+Gepinnte Quellbelege:
+[Cache-Refresh](https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.30.2/internal/management/controller/cache.go#L79-L112),
+[Reload-Schnittstelle](https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.30.2/internal/cmd/plugin/reload/reload.go#L35-L52),
+[Secret-Zuordnung](https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.30.2/api/v1/cluster_funcs.go#L1169-L1207).
+
 ## Rendern ohne Geheimnisse in Logs
 
 `scripts/render.sh` ruft KSOPS auf und kann mit lokalen Schlüsseln echte

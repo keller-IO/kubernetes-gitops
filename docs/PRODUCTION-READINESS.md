@@ -74,6 +74,15 @@ Schnellstart-Checkliste (Reihenfolge):
   Registry-/Backup-/Bootstrap-Zugangsdaten nach versehentlicher Ausgabe
   entschlüsselter Render-Secrets rotieren und aktive Zugangsdaten prüfen.
   [Abnahmeprotokoll und offene Schritte](runbooks/ruphish-cluster-acceptance.md).
+- 10.12.2026, Incident `ruphish-prod-abnahme`: Rotation vorbereitet, noch
+  **nicht abgeschlossen**. Gemeinsamer Registry-Zugang bei Ruphish/Kimai/
+  Roundcube bestätigt; drei getrennte `read_registry`-Deploy-Tokens erstellt
+  und alle drei gepinnten Manifeste mit Digestvergleich erfolgreich gelesen.
+  Neue Garage-RW-Credentials nur für `backup-ruphish` vorbereitet:
+  PUT/GET/DELETE einer eigenen Testmarke erfolgreich, Fremdbucket-LIST 403.
+  SOPS-Cutover per PR; alte Tokens bleiben bis zum nachgewiesenen Rollout
+  und Backup-/Archivierungstest aktiv. Aktives Passwort/API, Restore,
+  Switchover und Readiness-Ursache bleiben offen.
 
 ## 1. Bootstrap & Talos
 
