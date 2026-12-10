@@ -115,6 +115,35 @@ Gepinnte Quellbelege:
 [Reload-Schnittstelle](https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.30.2/internal/cmd/plugin/reload/reload.go#L35-L52),
 [Secret-Zuordnung](https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.30.2/api/v1/cluster_funcs.go#L1169-L1207).
 
+### Live-Nachweise nach PR #571
+
+PR [#571](https://github.com/keller-IO/kubernetes-gitops/pull/571), Merge
+`182d6a2346924985846201217838b0e474ce5f06`, CI und unabhängiger Review ohne
+Befunde. ArgoCD erreichte diese Revision für alle drei Anwendungen.
+Alle vier Live-Secret-Payloads wurden im Prozess gegen Git verglichen:
+identisch, keine Ausgabe der Werte.
+
+| UTC 10.12.2026 | Nachweis |
+|---|---|
+| 18:49:19 | CNPG-Reload über `cnpg.io/reloadedAt`, kein DB-Neustart |
+| 18:49:39 | Primary-Backup `ruphish-pg-prod-abnahme-20261210` completed, Barman-ID `20261210T184920` |
+| 18:49:47.022 | Dessen End-WAL `000000010000000300000090` im Archive-Erfolgslog bestätigt |
+| 18:51:13 | Altem Garage-Key `backup-ruphish` Read/Write/Owner auf dem Bucket entzogen; alter LIST und GET jeweils 403, neuer LIST 200 |
+| 18:51:37 | Post-Sperre-Backup `ruphish-pg-prod-abnahme-20261210-post-revoke` completed, Barman-ID `20261210T185123` |
+| 18:51:39.542 | Dessen End-WAL `000000010000000300000093` im Archive-Erfolgslog bestätigt |
+
+Primary weiterhin `ruphish-pg-1`, beide DB-Pod-UIDs, Container-IDs und
+Restart-Zähler unverändert (0). Keine bestehenden Backup-Objekte gelöscht.
+Damit ist der **Garage-Cutover einschließlich Sperrtest nachgewiesen**.
+Der alte Key-Datensatz bleibt ohne Bucket-Rechte erhalten.
+
+Registry-Cutover ausgerollt, aber alter Token **noch aktiv**: bekannte
+externe Mitnutzer vor dessen Widerruf mit dem Eigentümer klären.
+Passwort/API-Rotation, endgültiges Restore-Backup, physischer Restore,
+Switchover und Readiness-Abnahme bleiben **offen**. Die beiden hier
+genannten Backups liegen vor den aktiven App-Rotationen und dürfen nicht
+als deren Restore-Nachweis verwendet werden.
+
 ## Rendern ohne Geheimnisse in Logs
 
 `scripts/render.sh` ruft KSOPS auf und kann mit lokalen Schlüsseln echte
