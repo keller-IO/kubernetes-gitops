@@ -83,6 +83,13 @@ Schnellstart-Checkliste (Reihenfolge):
   SOPS-Cutover per PR; alte Tokens bleiben bis zum nachgewiesenen Rollout
   und Backup-/Archivierungstest aktiv. Aktives Passwort/API, Restore,
   Switchover und Readiness-Ursache bleiben offen.
+- 10.12.2026, nach PR #571: vier Live-Secrets entsprechen Git; CNPG-Reload
+  ohne DB-Neustart. Garage-Cutover **nachgewiesen**: alter Key am Bucket
+  gesperrt (GET/LIST 403), neuer Zugriff erfolgreich. Zusätzliches Primary-
+  Backup nach Sperre completed 18:51:37Z; End-WAL
+  `000000010000000300000093` archiviert 18:51:39.542Z.
+  Registry-Alt-Token noch aktiv bis Klärung externer Mitnutzer; aktive
+  App-Zugänge und übrige Abnahme unverändert offen. Noch kein Restore-PASS.
 
 ## 1. Bootstrap & Talos
 

@@ -115,6 +115,63 @@ Gepinnte Quellbelege:
 [Reload-Schnittstelle](https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.30.2/internal/cmd/plugin/reload/reload.go#L35-L52),
 [Secret-Zuordnung](https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.30.2/api/v1/cluster_funcs.go#L1169-L1207).
 
+### Live-Nachweise nach PR #571
+
+PR [#571](https://github.com/keller-IO/kubernetes-gitops/pull/571), Merge
+`182d6a2346924985846201217838b0e474ce5f06`, CI und unabhängiger Review ohne
+Befunde. ArgoCD erreichte diese Revision für alle drei Anwendungen.
+Alle vier Live-Secret-Payloads wurden im Prozess gegen Git verglichen:
+identisch, keine Ausgabe der Werte.
+
+| UTC 10.12.2026 | Nachweis |
+|---|---|
+| 18:49:19 | CNPG-Reload über `cnpg.io/reloadedAt`, kein DB-Neustart |
+| 18:49:39 | Primary-Backup `ruphish-pg-prod-abnahme-20261210` completed, Barman-ID `20261210T184920` |
+| 18:49:47.022 | Dessen End-WAL `000000010000000300000090` im Archive-Erfolgslog bestätigt |
+| 18:51:13 | Altem Garage-Key `backup-ruphish` Read/Write/Owner auf dem Bucket entzogen; alter LIST und GET jeweils 403, neuer LIST 200 |
+| 18:51:37 | Post-Sperre-Backup `ruphish-pg-prod-abnahme-20261210-post-revoke` completed, Barman-ID `20261210T185123` |
+| 18:51:39.542 | Dessen End-WAL `000000010000000300000093` im Archive-Erfolgslog bestätigt |
+
+Primary weiterhin `ruphish-pg-1`, beide DB-Pod-UIDs, Container-IDs und
+Restart-Zähler unverändert (0). Keine bestehenden Backup-Objekte gelöscht.
+Damit ist der **Garage-Cutover einschließlich Sperrtest nachgewiesen**.
+Der alte Key-Datensatz bleibt ohne Bucket-Rechte erhalten.
+
+Registry-Cutover ausgerollt, aber alter Token **noch aktiv**: bekannte
+externe Mitnutzer vor dessen Widerruf mit dem Eigentümer klären.
+Passwort/API-Rotation, endgültiges Restore-Backup, physischer Restore,
+Switchover und Readiness-Abnahme bleiben **offen**. Die beiden hier
+genannten Backups liegen vor den aktiven App-Rotationen und dürfen nicht
+als deren Restore-Nachweis verwendet werden.
+
+### Readiness-Diagnose: begrenzter Befund 10.12., 18:53Z
+
+App-Pod unverändert, weiterhin vier historische Erststart-Restarts.
+Readiness-Event nun 56, zuletzt `2026-12-10T18:49:43Z`.
+Kubelet prüft alle 10 s mit 2 s Timeout; der Application-Service hat
+unabhängig davon eine interne 1-s-Deadline einschließlich Poolzugriff.
+Im Repository kein zweiter konfigurierter wiederkehrender Health-Aufrufer
+gefunden; lokale Pilot-Aufrufe sind keine produktiven Monitore.
+Manuelle/externe Aufrufer und externe Gatus-Konfiguration bleiben unbewiesen.
+
+Node `kellerio-wrk5` Ready, keine Memory-/Disk-/PID-Pressure gemeldet.
+Read-only-SQL um 18:53Z: zehn App-Verbindungen idle/ClientRead, keine
+aktive Warteklasse in dieser Momentaufnahme. Dies lag **nicht** im
+Fehlerfenster und schließt Pool-/Storage-Probleme nicht aus.
+In den untersuchten 24-h-Primary-Logs keine ERROR/FATAL/PANIC-Records;
+289 abgeschlossene Checkpoints, längster 22,219 s. Der jüngste Checkpoint
+vor dem Fehler endete um 18:49:30.836Z (Dauer 7,607 s), also rund 12 s
+vor der letzten Probe-Störung. Eine bloße Checkpoint-Überlappung erklärt
+damit nicht alle beobachteten Fehler.
+
+Standby-Logs enthalten 22 WAL-Receiver-Verbindungsfehler (SQLSTATE 08006);
+beide Instanzen aktuell bereit. Deren Ursache und Einfluss sind nicht
+nachgewiesen; keine Gleichsetzung mit dem App-503.
+Die vorhandene boolesche Health-Antwort trennt Semaphore-Overlap,
+Storagefehler, Deadline und Lifecycle nicht. Deshalb als nächsten Schritt
+den geplanten semantikerhaltenden Diagnose-Patch testen, nicht pauschal
+Timeouts erhöhen. Readiness bleibt **OFFEN**, kein Ursachenfix behauptet.
+
 ## Rendern ohne Geheimnisse in Logs
 
 `scripts/render.sh` ruft KSOPS auf und kann mit lokalen Schlüsseln echte
