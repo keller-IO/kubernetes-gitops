@@ -90,6 +90,20 @@ Schnellstart-Checkliste (Reihenfolge):
   `000000010000000300000093` archiviert 18:51:39.542Z.
   Registry-Alt-Token noch aktiv bis Klärung externer Mitnutzer; aktive
   App-Zugänge und übrige Abnahme unverändert offen. Noch kein Restore-PASS.
+- 11.12.2026: Abnahme fortgesetzt. Live ArgoCD Synced/Healthy, App und beide
+  DBs bereit, heutiges Primary-Backup completed, keine zusätzlichen Restarts.
+  Readiness-503 aber inzwischen Event-count 65, zuletzt 09:02:13Z;
+  Ursache und Langzeitstabilität bleiben **offen**. Synthetischer
+  UI/Klick/CSV-Test vom 09.12. ist bereits dokumentiert, nicht erneut offen.
+  Diagnose-Patch lokal mit unveränderter Probe-Semantik implementiert,
+  HTTP-Paket 20/20, Image-Tests 43/43, Repository-Validierung bestanden;
+  unabhängiger Review ohne Befunde. **Nicht deploybar:** frisches Cargo-Gate
+  mit acht Advisories in `lettre`/`serde_json` fehlgeschlagen; vollständiger
+  nativer Testbuild durch SIGKILL unvollständig, weitere Artefakt-/Pilot-Gates
+  ausstehend. Kein neues Image ausgerollt. Passwort-Handoff abgelaufen,
+  aktive Passwort/API-Rotation und Registry-Alt-Token-Widerruf unbestätigt;
+  Restore und Switchover bleiben offen. Details und Belege:
+  [Abnahmeprotokoll](runbooks/ruphish-cluster-acceptance.md#fortsetzung-11122026-live-baseline-und-diagnose-patch).
 
 ## 1. Bootstrap & Talos
 

@@ -172,6 +172,78 @@ Storagefehler, Deadline und Lifecycle nicht. Deshalb als nächsten Schritt
 den geplanten semantikerhaltenden Diagnose-Patch testen, nicht pauschal
 Timeouts erhöhen. Readiness bleibt **OFFEN**, kein Ursachenfix behauptet.
 
+### Fortsetzung 11.12.2026: Live-Baseline und Diagnose-Patch
+
+Auftrag: interne Abnahme fortsetzen; Kunden-Kick-off und Empfängerliste sind
+laut Nutzer vorhanden, Kampagne „Urlaubsplanung 2027“ für die folgende Woche
+geplant. Dies ist keine Versandfreigabe. Keine Empfänger importiert,
+kein Mailer aktiviert, keine produktiven Ressourcen geändert.
+
+Read-only-Prüfung über den eingeschränkt berechtigten MCP-Endpunkt,
+11.12.2026 etwa 09:23–09:25Z:
+
+| Prüfung | Ergebnis |
+|---|---|
+| ArgoCD `app-ruphish` | Synced/Healthy, verglichene Revision `dc4328a6e4746347dabb887725b70874daa68dcf` |
+| App / Datenbank | App 1/1, CNPG 2/2 bereit; Primary `ruphish-pg-1`, Standby `ruphish-pg-2` |
+| Identität / Neustarts | App-Pod-UID `e53c0a48-c8f0-4881-a43c-515c594685e4`, vier historische Erststart-Restarts, läuft seit 07.12. 15:22:12Z; beide DBs null Restarts |
+| Backup | `ruphish-pg-20261211024000`, target primary, completed; Barman-ID `20261211T024001`, 02:40:01–02:40:11Z; End-WAL `0000000100000003000000F3` in diesem Lauf **nicht** gesondert gegen Archive-Log geprüft |
+| CNPG-Conditions | Ready, ContinuousArchiving und LastBackupSucceeded True; vier tägliche und zwei Incident-Backups als completed gelistet |
+| Readiness | Event-count **65**, first 07.12. 16:43:03Z, last 11.12. 09:02:13Z; gegenüber dem dokumentierten Zähler 56 neun weitere Meldungen, keine Vollerfassung aller Probes |
+| HTTPS | Einmaliger GET `/health/ready` um 09:24:03Z: 200, no-store, HSTS; reguläre Zertifikatsprüfung, kein zusätzlicher Poller |
+| Exposition | Mailer weiterhin deaktiviert, Phish-Listener nur Loopback laut App-Startlog; Ingress-Allowlist unverändert; externes 403 nicht erneut geprüft |
+
+Die App-Logs enthalten nur Startup/Ready und keine klassifizierten
+Probe-Fehler. Die aktuellen Statusdaten beweisen keine Ursache der 503 und
+keine Langzeitstabilität. Historische SQL-/Hubble-Befunde wurden nicht
+erneut als vollständiger Nachweis gewertet. Restore und Switchover bleiben
+offen; das Tagesbackup liegt vor den noch unbestätigten aktiven Rotationen.
+
+Persistente MCP-Belege unter `~/ruphish-evidence/`:
+`20261211T092318Z-cluster-readonly`,
+`20261211T092403Z-cluster-readonly`,
+`20261211T092447Z-cluster-readonly`.
+Der erste Versuch `20261211T092200Z-cluster-readonly` ist **kein**
+Abnahmenachweis: parallele JSON-RPC-Anfragen mit gleicher ID lieferten
+Timeouts und eine falsch zugeordnete Ressource. Danach ausschließlich
+sequenziell mit eindeutigen IDs geprüft.
+
+**Lokaler Diagnose-Patch, noch kein deploybares Artefakt:**
+
+- `0004-readiness-diagnostics.patch`, SHA256
+  `55d76b7e52b8f30ed8bdd276470e698e95deaf1eb9351d2511d71ee1d9700630`;
+  feste Fehlercodes und monotone Dauer, keine Storage-Error-Texte.
+  Semaphore, 1-s-Deadline, bool-Wrapper, Lifecycle-/Schema-Schutz und
+  HTTP-Status/JSON/no-store bleiben unverändert.
+- RED→GREEN-Nachweise und Testlogs:
+  `~/ruphish-evidence/20261211-readiness-diagnostics/`.
+  Rust-Health 11/11, gesamtes HTTP-Paket 20/20;
+  Python-Image-Tests 43/43; `just validate` erfolgreich, 887/887
+  gerenderte Ressourcen valide. Dies ist kein vollständiger Sourcebuild
+  und kein sauberer globaler Security-Scan.
+- Unabhängiger Read-only-Review des lokalen Patches: keine Critical-,
+  Important- oder Minor-Befunde; ausdrückliches **Nein zur Deployment-Reife**.
+- Frisches Cargo-Security-Gate **FAIL**: acht Advisory-Fehler,
+  `lettre` RUSTSEC-2026-0665 bis -0669 und `serde_json`
+  RUSTSEC-2026-0649/-0650/-0659. Abhilfe benötigt separat freigegebene
+  Dependency-Patches; laut Audit mindestens `lettre` 0.11.26 und
+  `serde_json` 1.0.157. Keine Ausnahmen oder Gate-Abschwächung.
+- Vollständiger nativer Workspace-Testbuild unvollständig:
+  `campaign_storage`-Compiler und `startup_database`-Linker mit SIGKILL
+  unter unverändertem 4-GiB-Limit beendet. Kein Suite-PASS.
+  Release-/WASM-Build, Runtime-Scan und Browser-Pilot nicht abgeschlossen;
+  kein neuer produktiver Digest, keine Veröffentlichung oder Ausrollung.
+- Browser-Handoff zur aktiven Passwortänderung abgelaufen; Änderung und
+  Negativtest **nicht bestätigt**. API-Rotation und Registry-Alt-Token-
+  Widerruf ebenfalls weiterhin offen. Keine Secret-Werte erfasst.
+
+Nächste Gates: Dependency-Abhilfe ausdrücklich abstimmen; alle Build- und
+Pilot-Gates bestehen; Diagnose kontrolliert per GitOps ausrollen und
+Fehlerpfad beobachten. Aktive Zugänge einschließlich Negativtests rotieren,
+danach neues Restore-Backup mit archiviertem End-WAL; physischer Restore,
+erst anschließend geplanter Switchover. Keine Ursachen-/Produktionsfreigabe
+aus dem lokalen Diagnose-Patch ableiten.
+
 ## Rendern ohne Geheimnisse in Logs
 
 `scripts/render.sh` ruft KSOPS auf und kann mit lokalen Schlüsseln echte
