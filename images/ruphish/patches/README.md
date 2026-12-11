@@ -56,3 +56,35 @@ Changes only that `Cargo.lock` package entry: version and checksum, taken
 from the crates.io index. 0.2.19 has no non-dev dependencies, as before, so
 no other resolved crate changes; builds stay `--locked`.
 This is the only approved deviation from the unchanged upstream Cargo.lock.
+
+## 0004-readiness-diagnostics.patch
+
+Implements the diagnostic-only step in the approved
+[readiness plan](../../../docs/superpowers/plans/2026-12-10-ruphish-readiness-diagnosis.md).
+The application health service exposes `probe() -> ReadinessReport` with a
+`ReadinessReason` and elapsed `Duration` measured with `tokio::time::Instant`.
+The existing bool `ready()` remains a compatible wrapper. Startup, the single
+non-queueing semaphore permit, the one-second storage deadline (including pool
+acquisition), storage/schema check and post-I/O shutdown check remain unchanged.
+
+The HTTP handler emits one warning for a failed probe, containing only a static
+message, fixed `reason` (`not_serving`, `overlap`, `storage_error`,
+`storage_timeout`, `draining`) and monotonic `elapsed_ms`. Successful probes and
+liveness do not log. No storage error, SQL, credential or participant value is
+logged; status, JSON, content type and `Cache-Control: no-store` are unchanged.
+If shutdown overlaps a failing storage check, the storage error/timeout remains
+the classification; a successful check completed after shutdown is `draining`.
+
+Seven new Rust tests in `crates/ruphish-http/src/health.rs` exercise the real
+service and router with controlled storage and paused Tokio time. They cover
+startup/success, storage error and unchanged 503, exact deadline and permit
+release, immediate overlap, irreversible drain including late successful I/O,
+the public HTTP contract, and structured tracing capture for all five failure
+codes with no successful-probe logs or dynamic storage text. Existing HTTP tests
+also retain cancellation, HEAD and method checks. No dependency or lockfile
+changes; the existing full source/runtime/browser-pilot gates still apply.
+
+This patch only classifies failures. It does not fix a demonstrated cause or
+establish production readiness. Do not reuse the previous artifact/provenance
+or production tag: a new build, all gates and separate rollout approval are
+required before any production image digest change.

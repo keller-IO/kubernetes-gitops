@@ -12,6 +12,10 @@
     {
       "file": "patches/0003-pin-project-lite-0.2.19.patch",
       "sha256": "5f68e18e6a651d3a9147b579eaef29303796b3baf4cdf0ea36fa8192ea5424d7"
+    },
+    {
+      "file": "patches/0004-readiness-diagnostics.patch",
+      "sha256": "55d76b7e52b8f30ed8bdd276470e698e95deaf1eb9351d2511d71ee1d9700630"
     }
   ],
   "rust": "docker.io/library/rust:1.99.1-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c",

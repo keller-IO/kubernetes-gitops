@@ -1,0 +1,479 @@
+diff --git a/crates/ruphish-application/src/health.rs b/crates/ruphish-application/src/health.rs
+index 1756e4c..1def458 100644
+--- a/crates/ruphish-application/src/health.rs
++++ b/crates/ruphish-application/src/health.rs
+@@ -6,6 +6,7 @@ use std::sync::{
+ };
+ use std::time::Duration;
+ use tokio::sync::Semaphore;
++use tokio::time::Instant;
+ 
+ /// Read-only access to the application's actual storage, including pool acquisition.
+ #[async_trait::async_trait]
+@@ -19,6 +20,31 @@ const SERVING: u8 = 1;
+ const DRAINING: u8 = 2;
+ const CHECK_TIMEOUT: Duration = Duration::from_secs(1);
+ 
++/// Bounded readiness outcome; never contains storage errors or application data.
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub enum ReadinessReason {
++    /// Storage passed and the process is still serving.
++    Ready,
++    /// Required startup tasks have not all started.
++    NotServing,
++    /// Another probe owns the single storage-check permit.
++    Overlap,
++    /// Storage rejected the check, including an invalid schema.
++    StorageError,
++    /// The original one-second storage deadline expired.
++    StorageTimeout,
++    /// Shutdown has begun; a late startup or successful check cannot undo it.
++    Draining,
++}
++
++/// One probe's classification and monotonic elapsed time.
++pub struct ReadinessReport {
++    /// Fixed classification, without dynamic error details.
++    pub reason: ReadinessReason,
++    /// Time spent in this probe, including storage capacity acquisition.
++    pub elapsed: Duration,
++}
++
+ /// One readiness owner shared by the supervisor and all enabled listeners.
+ #[derive(Clone)]
+ pub struct Service(Arc<State>);
+@@ -57,16 +83,32 @@ impl Service {
+ 
+     /// Bound probe work without queueing behind another probe or caching success.
+     pub async fn ready(&self) -> bool {
+-        if self.0.lifecycle.load(Ordering::SeqCst) != SERVING {
+-            return false;
++        self.probe().await.reason == ReadinessReason::Ready
++    }
++
++    /// Classify the existing fail-closed check without changing its deadline or capacity.
++    pub async fn probe(&self) -> ReadinessReport {
++        let started = Instant::now();
++        let report = |reason| ReadinessReport {
++            reason,
++            elapsed: started.elapsed(),
++        };
++        match self.0.lifecycle.load(Ordering::SeqCst) {
++            SERVING => {}
++            DRAINING => return report(ReadinessReason::Draining),
++            _ => return report(ReadinessReason::NotServing),
+         }
+         let Ok(_permit) = self.0.capacity.try_acquire() else {
+-            return false;
++            return report(ReadinessReason::Overlap);
+         };
+-        let available = matches!(
+-            tokio::time::timeout(CHECK_TIMEOUT, self.0.storage.check()).await,
+-            Ok(Ok(()))
+-        );
+-        available && self.0.lifecycle.load(Ordering::SeqCst) == SERVING
++        let reason = match tokio::time::timeout(CHECK_TIMEOUT, self.0.storage.check()).await {
++            Ok(Ok(())) if self.0.lifecycle.load(Ordering::SeqCst) == SERVING => {
++                ReadinessReason::Ready
++            }
++            Ok(Ok(())) => ReadinessReason::Draining,
++            Ok(Err(_)) => ReadinessReason::StorageError,
++            Err(_) => ReadinessReason::StorageTimeout,
++        };
++        report(reason)
+     }
+ }
+diff --git a/crates/ruphish-http/src/health.rs b/crates/ruphish-http/src/health.rs
+index 66a70b1..7bc057f 100644
+--- a/crates/ruphish-http/src/health.rs
++++ b/crates/ruphish-http/src/health.rs
+@@ -8,7 +8,7 @@ use axum::{
+     response::{IntoResponse, Response},
+     routing::get,
+ };
+-use ruphish_application::health::Service;
++use ruphish_application::health::{ReadinessReason, Service};
+ 
+ /// Mount on every enabled listener; share one service for the whole process.
+ pub fn router(service: Service) -> Router {
+@@ -29,13 +29,375 @@ pub fn router(service: Service) -> Router {
+ }
+ 
+ async fn ready(State(service): State<Service>) -> Response {
+-    if service.ready().await {
+-        status(StatusCode::OK, r#"{"status":"ready"}"#)
+-    } else {
+-        status(StatusCode::SERVICE_UNAVAILABLE, r#"{"status":"not_ready"}"#)
+-    }
++    let report = service.probe().await;
++    let reason = match report.reason {
++        ReadinessReason::Ready => return status(StatusCode::OK, r#"{"status":"ready"}"#),
++        ReadinessReason::NotServing => "not_serving",
++        ReadinessReason::Overlap => "overlap",
++        ReadinessReason::StorageError => "storage_error",
++        ReadinessReason::StorageTimeout => "storage_timeout",
++        ReadinessReason::Draining => "draining",
++    };
++    tracing::warn!(
++        reason,
++        elapsed_ms = report.elapsed.as_millis(),
++        "Readiness probe failed"
++    );
++    status(StatusCode::SERVICE_UNAVAILABLE, r#"{"status":"not_ready"}"#)
+ }
+ 
+ fn status(code: StatusCode, body: &'static str) -> Response {
+     (code, [(header::CONTENT_TYPE, "application/json")], body).into_response()
+ }
++
++#[cfg(test)]
++#[allow(clippy::unwrap_used, reason = "Test setup and assertions")]
++mod tests {
++    use super::*;
++    use axum::{
++        body::{Body, to_bytes},
++        http::Request,
++    };
++    use ruphish_application::{
++        health::{ReadinessReason, Storage},
++        storage::Error,
++    };
++    use std::{
++        collections::BTreeMap,
++        sync::{
++            Arc, Mutex,
++            atomic::{AtomicUsize, Ordering},
++        },
++        time::Duration,
++    };
++    use tokio::sync::{Notify, Semaphore};
++    use tower::ServiceExt;
++    use tracing::{
++        Event, Metadata, Subscriber,
++        field::{Field, Visit},
++    };
++
++    const SENSITIVE: &str =
++        "postgres://secret-user:secret-password@db/private participant@example.test SELECT private";
++
++    struct Database {
++        mode: AtomicUsize,
++        calls: AtomicUsize,
++        entered: Semaphore,
++        release: Notify,
++    }
++
++    #[async_trait::async_trait]
++    impl Storage for Database {
++        async fn check(&self) -> Result<(), Error> {
++            self.calls.fetch_add(1, Ordering::SeqCst);
++            match self.mode.load(Ordering::SeqCst) {
++                1 => Err(Error::Invalid(SENSITIVE.to_owned())),
++                2 => {
++                    self.entered.add_permits(1);
++                    self.release.notified().await;
++                    Ok(())
++                }
++                _ => Ok(()),
++            }
++        }
++    }
++
++    fn fixture() -> (Arc<Database>, Service) {
++        let db = Arc::new(Database {
++            mode: AtomicUsize::new(0),
++            calls: AtomicUsize::new(0),
++            entered: Semaphore::new(0),
++            release: Notify::new(),
++        });
++        (db.clone(), Service::new(db))
++    }
++
++    #[tokio::test(start_paused = true)]
++    async fn probe_ready_storage() {
++        let (db, service) = fixture();
++        let starting = service.probe().await;
++        assert_eq!(starting.reason, ReadinessReason::NotServing);
++        assert_eq!(starting.elapsed, Duration::ZERO);
++        assert!(!service.ready().await);
++        assert_eq!(db.calls.load(Ordering::SeqCst), 0);
++        service.started();
++        let report = service.probe().await;
++        assert_eq!(report.reason, ReadinessReason::Ready);
++        assert_eq!(report.elapsed, Duration::ZERO);
++        assert_eq!(db.calls.load(Ordering::SeqCst), 1);
++        assert!(service.ready().await);
++    }
++
++    #[tokio::test(start_paused = true)]
++    async fn probe_storage_error() {
++        let (db, service) = fixture();
++        service.started();
++        db.mode.store(1, Ordering::SeqCst);
++        let report = service.probe().await;
++        assert_eq!(report.reason, ReadinessReason::StorageError);
++        assert_eq!(report.elapsed, Duration::ZERO);
++        assert!(!service.ready().await);
++        assert_response(
++            &router(service),
++            "/health/ready",
++            StatusCode::SERVICE_UNAVAILABLE,
++            r#"{"status":"not_ready"}"#,
++        )
++        .await;
++    }
++
++    #[tokio::test(start_paused = true)]
++    async fn probe_one_second_deadline() {
++        let (db, service) = fixture();
++        service.started();
++        db.mode.store(2, Ordering::SeqCst);
++        let first = tokio::spawn({
++            let service = service.clone();
++            async move { service.probe().await }
++        });
++        db.entered.acquire().await.unwrap().forget();
++        tokio::time::advance(Duration::from_millis(999)).await;
++        assert!(
++            !first.is_finished(),
++            "retain the complete original deadline"
++        );
++        tokio::time::advance(Duration::from_millis(1)).await;
++        let report = first.await.unwrap();
++        assert_eq!(report.reason, ReadinessReason::StorageTimeout);
++        assert_eq!(report.elapsed, Duration::from_secs(1));
++        db.mode.store(0, Ordering::SeqCst);
++        assert_eq!(service.probe().await.reason, ReadinessReason::Ready);
++    }
++
++    #[tokio::test(start_paused = true)]
++    async fn probe_overlap_does_not_queue() {
++        let (db, service) = fixture();
++        service.started();
++        db.mode.store(2, Ordering::SeqCst);
++        let first = tokio::spawn({
++            let service = service.clone();
++            async move { service.probe().await }
++        });
++        db.entered.acquire().await.unwrap().forget();
++        let report = service.probe().await;
++        assert_eq!(report.reason, ReadinessReason::Overlap);
++        assert_eq!(report.elapsed, Duration::ZERO);
++        assert_eq!(db.calls.load(Ordering::SeqCst), 1);
++        db.release.notify_one();
++        assert_eq!(first.await.unwrap().reason, ReadinessReason::Ready);
++    }
++
++    #[tokio::test(start_paused = true)]
++    async fn probe_draining_never_becomes_ready() {
++        let (db, service) = fixture();
++        service.started();
++        db.mode.store(2, Ordering::SeqCst);
++        let first = tokio::spawn({
++            let service = service.clone();
++            async move { service.probe().await }
++        });
++        db.entered.acquire().await.unwrap().forget();
++        service.draining();
++        service.started();
++        // Shutdown outranks an overlap, and late successful I/O cannot restore readiness.
++        assert_eq!(service.probe().await.reason, ReadinessReason::Draining);
++        tokio::time::advance(Duration::from_millis(25)).await;
++        db.release.notify_one();
++        let report = first.await.unwrap();
++        assert_eq!(report.reason, ReadinessReason::Draining);
++        assert_eq!(report.elapsed, Duration::from_millis(25));
++        assert!(!service.ready().await);
++        assert_eq!(db.calls.load(Ordering::SeqCst), 1);
++    }
++
++    async fn assert_response(app: &Router, path: &str, code: StatusCode, body: &str) {
++        let response = app
++            .clone()
++            .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
++            .await
++            .unwrap();
++        assert_eq!(response.status(), code);
++        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
++        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
++        assert!(!response.headers().contains_key(header::SET_COOKIE));
++        assert_eq!(
++            to_bytes(response.into_body(), 128).await.unwrap().as_ref(),
++            body.as_bytes()
++        );
++    }
++
++    #[tokio::test(start_paused = true)]
++    async fn http_health_contract_unchanged() {
++        let (db, service) = fixture();
++        let app = router(service.clone());
++        assert_response(&app, "/health/live", StatusCode::OK, r#"{"status":"live"}"#).await;
++        assert_response(
++            &app,
++            "/health/ready",
++            StatusCode::SERVICE_UNAVAILABLE,
++            r#"{"status":"not_ready"}"#,
++        )
++        .await;
++        service.started();
++        assert_response(
++            &app,
++            "/health/ready",
++            StatusCode::OK,
++            r#"{"status":"ready"}"#,
++        )
++        .await;
++        db.mode.store(1, Ordering::SeqCst);
++        assert_response(
++            &app,
++            "/health/ready",
++            StatusCode::SERVICE_UNAVAILABLE,
++            r#"{"status":"not_ready"}"#,
++        )
++        .await;
++        db.mode.store(2, Ordering::SeqCst);
++        let first = tokio::spawn({
++            let app = app.clone();
++            async move {
++                assert_response(
++                    &app,
++                    "/health/ready",
++                    StatusCode::SERVICE_UNAVAILABLE,
++                    r#"{"status":"not_ready"}"#,
++                )
++                .await;
++            }
++        });
++        db.entered.acquire().await.unwrap().forget();
++        assert_response(
++            &app,
++            "/health/ready",
++            StatusCode::SERVICE_UNAVAILABLE,
++            r#"{"status":"not_ready"}"#,
++        )
++        .await;
++        assert_response(&app, "/health/live", StatusCode::OK, r#"{"status":"live"}"#).await;
++        tokio::time::advance(Duration::from_secs(1)).await;
++        first.await.unwrap();
++        service.draining();
++        assert_response(
++            &app,
++            "/health/ready",
++            StatusCode::SERVICE_UNAVAILABLE,
++            r#"{"status":"not_ready"}"#,
++        )
++        .await;
++        assert_response(&app, "/health/live", StatusCode::OK, r#"{"status":"live"}"#).await;
++    }
++
++    // Capture structured tracing fields without adding a subscriber dependency.
++    #[derive(Clone, Default)]
++    struct Capture(Arc<Mutex<Vec<BTreeMap<String, String>>>>);
++
++    struct Fields(BTreeMap<String, String>);
++
++    impl Visit for Fields {
++        fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
++            self.0.insert(field.name().to_owned(), format!("{value:?}"));
++        }
++
++        fn record_str(&mut self, field: &Field, value: &str) {
++            self.0.insert(field.name().to_owned(), value.to_owned());
++        }
++    }
++
++    impl Subscriber for Capture {
++        fn enabled(&self, _: &Metadata<'_>) -> bool {
++            true
++        }
++        fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
++            tracing::span::Id::from_u64(1)
++        }
++        fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
++        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
++        fn event(&self, event: &Event<'_>) {
++            let mut fields = Fields(BTreeMap::new());
++            event.record(&mut fields);
++            self.0.lock().unwrap().push(fields.0);
++        }
++        fn enter(&self, _: &tracing::span::Id) {}
++        fn exit(&self, _: &tracing::span::Id) {}
++    }
++
++    #[tokio::test(start_paused = true)]
++    async fn failure_log_excludes_storage_text() {
++        use tracing::instrument::WithSubscriber;
++        let (db, service) = fixture();
++        let app = router(service.clone());
++        let capture = Capture::default();
++        let dispatch = tracing::Dispatch::new(capture.clone());
++        let probe = || {
++            assert_response(
++                &app,
++                "/health/ready",
++                StatusCode::SERVICE_UNAVAILABLE,
++                r#"{"status":"not_ready"}"#,
++            )
++        };
++        probe().with_subscriber(dispatch.clone()).await;
++        service.started();
++        assert_response(
++            &app,
++            "/health/ready",
++            StatusCode::OK,
++            r#"{"status":"ready"}"#,
++        )
++        .with_subscriber(dispatch.clone())
++        .await;
++        assert_response(&app, "/health/live", StatusCode::OK, r#"{"status":"live"}"#)
++            .with_subscriber(dispatch.clone())
++            .await;
++        db.mode.store(1, Ordering::SeqCst);
++        probe().with_subscriber(dispatch.clone()).await;
++        db.mode.store(2, Ordering::SeqCst);
++        let first = tokio::spawn({
++            let service = service.clone();
++            async move { service.probe().await }
++        });
++        db.entered.acquire().await.unwrap().forget();
++        probe().with_subscriber(dispatch.clone()).await;
++        tokio::time::advance(Duration::from_secs(1)).await;
++        first.await.unwrap();
++        probe().with_subscriber(dispatch.clone()).await;
++        service.draining();
++        probe().with_subscriber(dispatch.clone()).await;
++        let events = capture.0.lock().unwrap();
++        assert_eq!(
++            events.len(),
++            5,
++            "no logs for successful readiness or liveness"
++        );
++        for (fields, (reason, elapsed)) in events.iter().zip([
++            ("not_serving", "0"),
++            ("storage_error", "0"),
++            ("overlap", "0"),
++            ("storage_timeout", "1000"),
++            ("draining", "0"),
++        ]) {
++            assert_eq!(fields.get("reason").map(String::as_str), Some(reason));
++            assert_eq!(fields.get("elapsed_ms").map(String::as_str), Some(elapsed));
++            assert_eq!(
++                fields.keys().map(String::as_str).collect::<Vec<_>>(),
++                ["elapsed_ms", "message", "reason"]
++            );
++            let text = format!("{fields:?}");
++            for forbidden in [
++                SENSITIVE,
++                "postgres://",
++                "secret-user",
++                "secret-password",
++                "participant@example.test",
++                "SELECT",
++                "Invalid",
++                "Storage",
++            ] {
++                assert!(!text.contains(forbidden), "diagnostic leaked: {forbidden}");
++            }
++        }
++    }
++}
