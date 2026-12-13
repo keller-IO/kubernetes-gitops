@@ -244,6 +244,120 @@ danach neues Restore-Backup mit archiviertem End-WAL; physischer Restore,
 erst anschließend geplanter Switchover. Keine Ursachen-/Produktionsfreigabe
 aus dem lokalen Diagnose-Patch ableiten.
 
+### Registry-Widerruf 13.12.2026
+
+Der Nutzer bestätigte ausdrücklich: ausschließlich Ruphish, Kimai und
+Roundcube nutzen den alten gemeinsamen Registry-Token. Im Incident
+`ruphish-prod-abnahme` wurde deshalb der bereits ausgerollte Cutover
+abgeschlossen, ohne App-/DB-Neustarts oder Manifeständerungen:
+
+- Vorprüfung: alle drei Argo-Anwendungen Synced/Healthy an Revision
+  `dc4328a6e4746347dabb887725b70874daa68dcf`; ihre Registry-Secrets Synced.
+  Die drei verschlüsselten Quelldateien stimmen zwischen dieser Revision
+  und dem lokalen Prüfstand überein.
+- Authority-Metadaten: alter Token `kellerio-pull` (5) sowie Ersatz-Tokens
+  8/9/10 zunächst aktiv, jeweils ausschließlich `read_registry`.
+  Authentifizierungsidentitäten gegen die tatsächlichen Authority-Metadaten
+  geprüft, nicht aus einem vermuteten Benutzernamensmuster abgeleitet.
+- Vor Widerruf: alte und neue Auth jeweils an allen drei gepinnten
+  Manifest-Digests mit HTTP 200 und SHA256-Übereinstimmung geprüft.
+  Direkte Registry-GETs, kein lokaler Image-Cache.
+- 13.12. etwa 08:14:44–08:14:50Z: Token 5 bei GitLab widerrufen/entfernt.
+  Danach neue Token-Anforderungen mit den alten Credentials für **alle
+  drei** Repositories HTTP **401**; Token 5 in Authority-Metadaten
+  widerrufen oder nicht mehr vorhanden. Bereits vorher ausgegebene
+  kurzlebige Registry-Bearer-Tokens wurden damit nicht separat untersucht.
+- Nach Widerruf: alle drei neuen Credentials weiterhin Token-/Manifest-
+  HTTP 200, jeweiliger Manifest-SHA256 unverändert passend.
+  **Registry-Rotation einschließlich Negativtests PASS.**
+
+Secret-freier Report:
+`~/ruphish-evidence/20261213T081450115517Z-registry-revoke.json`;
+Vorprüfung:
+`~/ruphish-evidence/20261213T081428189901Z-registry-verify-only.json`.
+Credentials nur im Prozess verarbeitet, keine Ausgabe oder Authdateien.
+Ein Rückwechsel auf den widerrufenen Token ist keine Rückfalloption.
+
+Der Nutzer hat außerdem die gezielten Source-Abhängigkeiten
+`lettre` 0.11.26, `serde_json` 1.0.157 und die dafür zwingend benötigte
+transitive Abhängigkeit `email-encoding` 0.4.4 freigegeben.
+Patch `0005-mail-json-security.patch` lokal umgesetzt, Commit `0e2b9c3`:
+Lockfile ausschließlich diese drei Versionen/Prüfsummen geändert; 45
+Python-Tests, unveränderte Paket-/Dependency-Listen und sauberes
+Upstream-Replay geprüft. Unabhängiger Review ohne Befunde.
+`just validate` erfolgreich, 887 valide gerenderte Ressourcen.
+Die acht bisherigen Advisories fehlen im neuen Audit, das Gate bleibt
+jedoch **FAIL** wegen zurückgezogener `serde`, `serde_core` und
+`serde_derive` 1.0.229. Kein neuer Rust-/Runtime-/Pilot-PASS.
+Der Nutzer hat anschließend auch diese drei Pakete exakt auf 1.0.230
+freigegeben; alle drei sind laut crates.io-Index nicht zurückgezogen.
+Die Folgemaßnahme ist lokal umgesetzt, Commit `d7d666d`:
+`0006-serde-family-1.0.230.patch`, SHA256
+`dfd00291213229951c1b1c2ef60b90ab9545dfc67a7b1e16cab2b9a42b066eb5`.
+Exakt drei Versionen/Prüfsummen ändern sich; Paket-/Dependency-Listen und
+Manifeste bleiben unverändert. Zwei neue Tests RED→GREEN, 47 Image-Tests
+bestanden; unabhängiger Review ohne Befunde.
+
+**Frisches Source-Sicherheitsgate nun PASS**: Cargo exit 0,
+666 Pakete, Root-npm ein LOW, keine höheren npm-Befunde, UI-npm null.
+Alle sechs Patch-Identitäten und tatsächlicher Lockfile-Hash stimmen.
+`just validate` erfolgreich, 129 Python-Tests und 887 valide Ressourcen.
+Belege:
+`~/ruphish-evidence/20261213-serde-family-gates/fresh-audit-summary.json`.
+Vollständiger Source-/Image-Build unter unveränderten 4-GiB-/zwei-CPU-
+Grenzen gestartet; zu diesem Zwischenstand noch **kein** Artefakt-,
+Runtime- oder vollständiger Pilot-PASS. Das Source-Gate ersetzt diese
+noch ausstehenden Nachweise nicht.
+
+Der Nutzer bestätigt am 13.12., das aktive Adminpasswort nach der
+Offenlegung bereits geändert zu haben. Dies ist eine Nutzerbestätigung,
+kein durch den Agenten ausgeführter Login-/Negativtest und keine
+API-Rotation. Die Zugangs-Abnahme bleibt bis zu den vollständigen
+Positiv-/Negativtests einschließlich Restart offen. Physischer Restore,
+Switchover und Readiness-Abnahme bleiben offen; keine Versandfreigabe.
+
+### Aktiver API-Key 13.12.2026
+
+Im freigegebenen Incident `ruphish-prod-abnahme` wurde der aktive API-Key
+um 15:22:33Z separat rotiert. Ein vorheriger nichtmutierender
+`GET /api/settings` mit dem exponierten Bootstrap-API-Key war weiterhin
+HTTP 200: die vom Nutzer bestätigte Passwortänderung allein hatte ihn
+nicht ungültig gemacht.
+
+- Schnittstelle am gepinnten Source geprüft: `POST /api/reset`,
+  leeres URL-encoded Formular mit Bearer-Auth; die geheime Response `data`
+  ausschließlich im Prozess verarbeitet.
+- Reset HTTP 200; anschließend alter Key an `GET /api/settings`
+  HTTP **401**, neuer Key HTTP **200**, erwartete Settings-Struktur.
+  Keine Account-/Kampagneninhalte ausgegeben.
+- Neuer API-Key und ein unabhängig zufälliges neues Bootstrap-Passwort
+  SOPS-verschlüsselt in `apps/base/ruphish/secret.sops.yaml` vorbereitet.
+  Nur diese beiden Secret-Felder ändern sich; Metadaten unverändert.
+  Das aktive Nutzerpasswort wurde durch das Skript **nicht** geändert.
+- Verschlüsselter Ersatz zusätzlich im eigenen Verzeichnis mit Modus 0700:
+  `~/ruphish-evidence/20261213T152233137022Z-api-rotation/secret.sops.yaml`.
+  Secret-freier Report dort in `report.json`; Konsistenz des Repo-Secrets
+  mit dem gesicherten verschlüsselten Ersatz im Prozess geprüft.
+  Temporäre Klartext-Recovery-Datei nach verifizierter Verschlüsselung
+  entfernt. Keine Secret-Werte in Chat, Argumenten oder Logs.
+
+**Aktive API-Rotation einschließlich unmittelbarer Negativtests PASS.**
+Noch **kein vollständiger Credential-PASS**: SOPS-/GitOps-Cutover,
+kontrollierter App-Rollout, neuer Login/Passwort-Negativtest durch den
+Nutzer und erneute API-Negativtests nach Restart stehen aus.
+Das finale Restore-Backup muss nach diesen Schritten entstehen.
+Keine bestehenden Backups als abschließenden Restore-Nachweis verwenden.
+
+Unabhängiger Review des verschlüsselten Cutover-Vorschlags ohne Befunde;
+Reviewer prüfte keine Klartextwerte. Prozess-only-Konsistenzprüfung
+durch den ausführenden Agenten bestanden. Repository-Verifikation
+`just build && just test && just secrets-check && just validate` erfolgreich;
+vollständiges Log im oben genannten geschützten Evidence-Verzeichnis.
+Ein neuer Browser-Handoff für den Login mit dem geänderten Passwort
+lief erneut ab; danach weiterhin Login-Seite. Kein neuer Login-PASS
+behauptet. Die ursprüngliche Nutzerbestätigung der Passwortänderung bleibt
+davon getrennt dokumentiert.
+
 ## Rendern ohne Geheimnisse in Logs
 
 `scripts/render.sh` ruft KSOPS auf und kann mit lokalen Schlüsseln echte

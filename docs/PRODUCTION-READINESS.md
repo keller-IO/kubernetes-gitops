@@ -105,6 +105,39 @@ Schnellstart-Checkliste (Reihenfolge):
   Restore und Switchover bleiben offen. Details und Belege:
   [Abnahmeprotokoll](runbooks/ruphish-cluster-acceptance.md#fortsetzung-11122026-live-baseline-und-diagnose-patch).
 
+- 13.12.2026: Nutzer bestätigt ausschließlich drei Registry-Consumers.
+  Registry-Rotation **PASS**: alter Deploy-Token 5 widerrufen/entfernt;
+  dessen Credentials liefern für Ruphish/Kimai/Roundcube jeweils HTTP 401.
+  Neue Tokens 8/9/10 liefern anschließend alle gepinnten Manifeste HTTP 200
+  mit passendem SHA256, ohne Image-Cache. Argo-Anwendungen zuvor jeweils
+  Synced/Healthy, Registry-Secrets Synced. Keine App-/DB-Neustarts ausgelöst.
+  Source-Updates auf `lettre` 0.11.26, `serde_json` 1.0.157 und erforderliches
+  `email-encoding` 0.4.4 nun ausdrücklich freigegeben; neue Build-/Pilot-Gates
+  noch nicht nachgewiesen. Umsetzung lokal unabhängig ohne Befunde reviewt,
+  45 Image-Tests bestanden. Frischer Cargo-Audit ohne die acht bisherigen
+  Advisories, aber weiter FAIL: `serde`, `serde_core`, `serde_derive`
+  1.0.229 zurückgezogen. Nutzer gibt auch diese drei gezielt auf 1.0.230
+  frei. Aktive Passwortänderung vom Nutzer bestätigt; Zugangs-Negativtests,
+  API-Rotation, Restore, Switchover und Readiness-Abnahme bleiben offen.
+- 13.12.2026, Folgestand: Serde-Familie exakt auf 1.0.230 umgesetzt,
+  unabhängig ohne Befunde reviewt. Frisches **Source-Sicherheitsgate PASS**:
+  Cargo exit 0, Root-npm ein LOW/keine höheren Befunde, UI-npm null;
+  47 Image-Tests und Repository-Validierung bestanden.
+  Vollständiger Image-Build läuft unter bisherigen Ressourcenlimits.
+  Noch kein neues geprüftes Runtime-Artefakt oder Browser-Pilot-PASS und
+  keine produktive Image-Umstellung.
+- 13.12.2026, 15:22:33Z: Aktiven API-Key getrennt rotiert, da der
+  exponierte Key trotz bestätigter Passwortänderung noch Zugriff hatte.
+  Unmittelbare Negativ-/Positivtests bestanden: alt 401, neu 200 an
+  nichtmutierendem `/api/settings`. Ersatz plus neues Bootstrap-Passwort
+  SOPS-verschlüsselt vorbereitet und geschützt gesichert; aktives
+  Nutzerpasswort unverändert. **Gesamtrotation noch offen:** GitOps-Cutover
+  und kontrollierter Restart mit erneuten Negativtests, Benutzer-Login-
+  Nachweise und danach finales Restore-Backup fehlen weiterhin.
+  Verschlüsselter Cutover-Vorschlag unabhängig reviewt und lokal durch
+  Build/Test/Secret-Check/Validate geprüft. Erneuter Login-Handoff abgelaufen,
+  deshalb kein Agenten-Nachweis eines neuen erfolgreichen Passwort-Logins.
+
 ## 1. Bootstrap & Talos
 
 **Autoupdate (18.10.2026):** SUC und zielnode-bezogenes Prepare sind implementiert,
