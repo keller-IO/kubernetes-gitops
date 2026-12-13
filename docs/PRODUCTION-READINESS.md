@@ -137,6 +137,27 @@ Schnellstart-Checkliste (Reihenfolge):
   Verschlüsselter Cutover-Vorschlag unabhängig reviewt und lokal durch
   Build/Test/Secret-Check/Validate geprüft. Erneuter Login-Handoff abgelaufen,
   deshalb kein Agenten-Nachweis eines neuen erfolgreichen Passwort-Logins.
+- 13.12.2026, vollständiger lokaler Neubau bestanden: 401 Rust- und
+  118 UI-Tests, 74 Upstream-Tests ausdrücklich ignoriert/nicht bestanden;
+  frische Source-Gates grün (Root-npm 3 LOW), Ruphish-Runtime 43 Pakete/
+  null Vulnerabilities, zweimal kompletter Pilot je 10/10 mit 11/11
+  Browser-Schritten, Cleanup vollständig. OCI-Digest
+  `sha256:0d4d640ec7af0f905ec676877f1323abfa3059b922af154009315f53df9a6398`;
+  Archiv/Gates/Digest zusätzlich vom koordinierenden Agenten geprüft.
+  Keine Veröffentlichung oder produktive Image-Umstellung. Separater
+  finaler Review/Rollout, Credential-Restart-Negativtests, Benutzer-Login,
+  Readiness-Ursache/Langzeitfenster, physischer Restore und Switchover
+  bleiben offen. Browser-Testwerkzeug mit 41 HIGH nur unter bestehender
+  nongating Testwerkzeug-Scanregel, nicht Teil des ausgelieferten Images.
+- 13.12.2026, 16:23Z: Finaler unabhängiger Branch-/Evidenz-Review ohne
+  Befunde; geprüftes OCI-Artefakt unter neuem Tag
+  `git-9a7862819653-diag-0d4d640ec7af` veröffentlicht. Registry-Digest und
+  tatsächlicher Manifest-SHA256 stimmen mit dem lokalen Digest überein,
+  alter Tag unverändert, nicht signiert. Neuer Digest und verschlüsseltes
+  Bootstrap-Secret im GitOps-PR vorbereitet. Nutzerfreigabe gilt
+  **nur Veröffentlichung und PR**, nicht Merge/Rollout; Merge löst den
+  Recreate-Rollout aus. Alle produktiven Restart-/Login-/Readiness-/
+  Restore-/Switchover-Gates bleiben offen.
 
 ## 1. Bootstrap & Talos
 

@@ -34,9 +34,10 @@ spec:
         - name: gitlab-registry
       containers:
         - name: ruphish
-          # Geprueftes Pilot-Artefakt, unveraendert gepusht am 07.12.2026
-          # (docs/runbooks/ruphish-pilot.md). Neue Version nur nach neuem Pilotlauf.
-          image: registry.jit-creatives.de/jit/container-rebuilds/ruphish:git-9a7862819653@sha256:bb30b942917afffbac1f45349414f48de382f5f0ca8aac03a079ce8f28cbb1e6
+          # Diagnose-Artefakt mit sechs gepinnten Source-Patches, Fullbuild und
+          # zweimal 10/10 Pilot; unveraendert gepusht am 13.12.2026.
+          # Nachweise: docs/runbooks/ruphish-cluster-acceptance.md
+          image: registry.jit-creatives.de/jit/container-rebuilds/ruphish:git-9a7862819653-diag-0d4d640ec7af@sha256:0d4d640ec7af0f905ec676877f1323abfa3059b922af154009315f53df9a6398
           imagePullPolicy: IfNotPresent
           args: ["--config", "/etc/ruphish/config.json", "--disable-mailer"]
           env:

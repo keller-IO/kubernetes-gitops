@@ -358,6 +358,83 @@ lief erneut ab; danach weiterhin Login-Seite. Kein neuer Login-PASS
 behauptet. Die ursprüngliche Nutzerbestätigung der Passwortänderung bleibt
 davon getrennt dokumentiert.
 
+### Vollständiger lokaler Neubau und Pilot 13.12.2026
+
+Nach den sechs genehmigten Patches ist der vollständige lokale
+Source-/Runtime-Build bestanden, nicht nur das vorgezogene Source-Gate:
+
+| Prüfung | Ergebnis |
+|---|---|
+| Nativer Rust-Testlauf | 401 bestanden, null fehlgeschlagen; **74 ignoriert**, nicht als bestanden gezählt (39 MySQL, 33 PostgreSQL, ein exakter Binary-Test, ein Messworkload) |
+| UI-Artefakttests | 118 bestanden |
+| Frische Source-Audits im Fullbuild | Cargo exit 0; Root-npm **3 LOW**, keine höheren; UI-npm null |
+| Ruphish-Runtime | 43 erkannte OS-Pakete, null Vulnerabilities |
+| Vollständige PostgreSQL-/Browser-Piloten | Zweimal je **10/10 Fälle und 11/11 Browser-Schritte**, synthetisch, kein Versand |
+| Cleanup | Null verbleibende eigene Pilot-Container, -Volumes oder -Netze |
+| Repository | `just validate` erfolgreich, 129 Python-Tests und 887 valide Ressourcen |
+| Ressourcen | Unverändert 4 GiB und zwei CPUs, keine Serialisierungsabweichung nötig |
+
+Image-ID:
+`sha256:93c1895f4e8172e88f7e9585455b60159c6be30882e7fb2bc8cb17c01f94f78e`.
+OCI-Manifestdigest:
+`sha256:0d4d640ec7af0f905ec676877f1323abfa3059b922af154009315f53df9a6398`.
+Alle sechs Patch-Identitäten sind im Artefakt und in beiden Piloten
+enthalten. Belege persistent unter
+`~/ruphish-evidence/20261213-serde-family-gates/verification-final.json`.
+Der koordinierende Agent hat `check_reports.py` gegen das Artefakt
+erneut erfolgreich ausgeführt, `archive.sha256` geprüft und den
+OCI-Manifestdigest mit `skopeo inspect` identisch neu berechnet.
+
+Abgrenzung: Das nicht ausgelieferte Browser-Testimage hat 41 HIGH-
+Scanbefunde (13 OS, 28 Sprachpakete), zusätzlich niedrigere Befunde;
+sein npm-Gate besteht. Dessen Runtime-Scan wird gemäß bestehender
+Testwerkzeug-Freigabe nur erfasst, nicht gegatet. Keine neue Ausnahme
+oder Gate-Abschwächung; dies betrifft **nicht** das Ruphish-Runtime-Image.
+
+Noch keine Veröffentlichung oder produktive Image-Umstellung. Abschluss-
+Review der gesamten lokalen Änderung und der tatsächlichen Gate-Belege
+folgt. Die lokale Abnahme beweist weder den produktiven Readiness-
+Fehlergrund noch die CNPG-/Garage-Wiederherstellung oder den Switchover.
+Die separate Rollout-Freigabe und alle offenen Cluster-Gates bleiben
+erforderlich; kein Kampagnen-PASS.
+
+### Veröffentlichung und PR-Freigabe 13.12.2026
+
+Der finale unabhängige Whole-Branch-/Evidenz-Review hat keine Critical-,
+Important- oder Minor-Befunde ergeben. Der Reviewer hat Artefakt-Gates,
+Archivprüfsumme, beide tatsächlichen Pilotberichte und Patch-Provenienz
+geprüft; lokale Artefakt-Reife bestätigt, Produktionsabnahme ausdrücklich
+nicht bestätigt.
+
+Der Nutzer hat **Veröffentlichung und PR-Erstellung** freigegeben,
+**nicht Merge oder Rollout**. Das unveränderte OCI-Archiv wurde um
+16:23:36–16:23:43Z mit `--preserve-digests` veröffentlicht:
+
+`registry.jit-creatives.de/jit/container-rebuilds/ruphish:git-9a7862819653-diag-0d4d640ec7af@sha256:0d4d640ec7af0f905ec676877f1323abfa3059b922af154009315f53df9a6398`
+
+Tag vorher als nicht vorhanden geprüft; alter Tag nicht überschrieben.
+Registry-Digest und SHA256 des tatsächlichen Registry-Manifests
+entsprechen beide dem lokal geprüften OCI-Manifestdigest.
+Nicht signiert. Temporäre Registry-Authdatei entfernt.
+Secret-freier Veröffentlichungsreport:
+`~/ruphish-evidence/20261213T162336126972Z-registry-publication/report.json`.
+
+Der PR kombiniert den neuen Image-Digest mit dem vorbereiteten
+verschlüsselten Bootstrap-Secret, damit beim späteren kontrollierten
+Restart keine alten Bootstrap-Werte mehr geladen werden. Recreate
+bedeutet dabei kurze interne Unterbrechung. Mailer bleibt deaktiviert,
+DB-/Probe-/Policy-Konfiguration unverändert.
+**Merge ist der Rollout**; erst nach CI/Review und Entscheidung des
+Nutzers. Danach Benutzer-Login und alte Passwort/API-Credentials negativ
+prüfen, Readiness-Gründe beobachten und die übrigen Abnahme-Gates schließen.
+
+Der fertige PR-Stand wurde mit `just validate` erfolgreich geprüft.
+Zusätzlich alle GitOps-Quellen mit synthetischen SOPS-Payloads gerendert
+und das Ruphish-Overlay kontrolliert: 13 Ressourcen, neuer erwarteter
+Digest, eine Recreate-App-Replik mit Mailer aus, unveränderte Probes/
+Hardening/Ingress-Allowlist, nur App-ClusterIP 3333, kein HPA, CNPG weiter
+zwei Instanzen mit gepinntem Image und Ressourcen.
+
 ## Rendern ohne Geheimnisse in Logs
 
 `scripts/render.sh` ruft KSOPS auf und kann mit lokalen Schlüsseln echte
