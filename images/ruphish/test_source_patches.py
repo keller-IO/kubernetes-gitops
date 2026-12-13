@@ -76,8 +76,75 @@ dependencies = [
 ]
 '''
 
+SERDE_LOCK = '''version = 4
+
+[[package]]
+name = "untouched"
+version = "1.0.0"
+
+[[package]]
+name = "serde"
+version = "1.0.229"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
+dependencies = [
+ "serde_core",
+ "serde_derive",
+]
+
+[[package]]
+name = "serde_core"
+version = "1.0.229"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
+dependencies = [
+ "serde_derive",
+]
+
+[[package]]
+name = "serde_derive"
+version = "1.0.229"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+'''
+
 
 class SourcePatchTests(unittest.TestCase):
+    def test_approved_serde_patch_changes_only_three_locked_identities(self):
+        actual_recipe = Path(__file__).parent
+        entries = [
+            entry for entry in json.loads(
+                (actual_recipe / "inputs.json").read_text())["source_patches"]
+            if entry["file"] == "patches/0006-serde-family-1.0.230.patch"
+        ]
+        self.assertEqual(len(entries), 1, "Approved serde patch must be pinned")
+        checksums = {
+            "serde": "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9",
+            "serde_core": "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28",
+            "serde_derive": "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            source, recipe = Path(directory) / "source", Path(directory) / "recipe"
+            source.mkdir()
+            (recipe / "patches").mkdir(parents=True)
+            (source / "Cargo.lock").write_text(SERDE_LOCK)
+            for entry in entries:
+                shutil.copyfile(actual_recipe / entry["file"], recipe / entry["file"])
+            (recipe / "inputs.json").write_text(json.dumps({"source_patches": entries}))
+            self.assertEqual(entries, self.apply(source, recipe))
+            expected = tomllib.loads(SERDE_LOCK)
+            for package in expected["package"]:
+                if package["name"] in checksums:
+                    package["version"] = "1.0.230"
+                    package["checksum"] = checksums[package["name"]]
+            self.assertEqual(expected, tomllib.loads((source / "Cargo.lock").read_text()))
+            self.assertEqual(["Cargo.lock"], sorted(p.name for p in source.iterdir()))
+
     def test_approved_security_patch_changes_only_three_locked_identities(self):
         actual_recipe = Path(__file__).parent
         entries = [

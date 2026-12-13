@@ -55,8 +55,8 @@ is not). Not a RustSec advisory; the yank gate is kept, not ignored.
 Changes only that `Cargo.lock` package entry: version and checksum, taken
 from the crates.io index. 0.2.19 has no non-dev dependencies, as before, so
 no other resolved crate changes; builds stay `--locked`.
-This was the first approved deviation from the upstream Cargo.lock; patch 0005
-below records the additional explicitly approved security updates.
+This was the first approved deviation from the upstream Cargo.lock; patches
+0005–0006 below record the additional explicitly approved updates.
 
 ## 0004-readiness-diagnostics.patch
 
@@ -120,3 +120,29 @@ and verifies exactly the three approved versions/checksums while preserving
 all other fixture fields and files. Source/pilot provenance must reject prior
 artifacts without this patch. Fresh Cargo/npm audits, full source/runtime gates
 and both complete browser-inclusive pilots remain required before release.
+
+## 0006-serde-family-1.0.230.patch
+
+Explicitly approved by Ingo on 13.12.2026 after the fresh audit with patch 0005
+rejected `serde`, `serde_core` and `serde_derive` 1.0.229 as yanked. Updates
+exactly these three existing Cargo.lock entries to 1.0.230:
+
+| Crate | crates.io SHA256 |
+|---|---|
+| serde | `8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9` |
+| serde_core | `10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28` |
+| serde_derive | `b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e` |
+
+Checksums, yank status and dependency requirements were independently read from
+the authoritative sparse-index records `se/rd/serde`, `se/rd/serde_core` and
+`se/rd/serde_derive`. All three 1.0.230 entries were non-yanked. The changed
+exact internal requirements are satisfied by the same approved family update;
+derive's other normal dependencies are unchanged. Existing manifest constraints
+admit these versions. No other package, dependency list, manifest, resource cap
+or advisory/yank exception changes. Builds remain `--locked`.
+
+The real-patch scope regression verifies the exact versions/checksums and
+preservation of all other fixture fields/files; old artifacts without this
+patch must fail source provenance. The existing fresh audits, full source/
+runtime gates and both browser-inclusive pilots remain required. This is not
+a readiness-cause fix or rollout authorization.

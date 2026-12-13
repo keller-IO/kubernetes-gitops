@@ -20,6 +20,10 @@
     {
       "file": "patches/0005-mail-json-security.patch",
       "sha256": "607ab7cfc3ec3179695738ff431638a97d1b8f62dde837b31267554a10c10f16"
+    },
+    {
+      "file": "patches/0006-serde-family-1.0.230.patch",
+      "sha256": "dfd00291213229951c1b1c2ef60b90ab9545dfc67a7b1e16cab2b9a42b066eb5"
     }
   ],
   "rust": "docker.io/library/rust:1.99.1-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c",
