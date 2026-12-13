@@ -55,7 +55,8 @@ is not). Not a RustSec advisory; the yank gate is kept, not ignored.
 Changes only that `Cargo.lock` package entry: version and checksum, taken
 from the crates.io index. 0.2.19 has no non-dev dependencies, as before, so
 no other resolved crate changes; builds stay `--locked`.
-This is the only approved deviation from the unchanged upstream Cargo.lock.
+This was the first approved deviation from the upstream Cargo.lock; patch 0005
+below records the additional explicitly approved security updates.
 
 ## 0004-readiness-diagnostics.patch
 
@@ -88,3 +89,34 @@ This patch only classifies failures. It does not fix a demonstrated cause or
 establish production readiness. Do not reuse the previous artifact/provenance
 or production tag: a new build, all gates and separate rollout approval are
 required before any production image digest change.
+
+## 0005-mail-json-security.patch
+
+Explicitly approved by Ingo on 13.12.2026: `lettre` 0.11.26 and `serde_json`
+1.0.157, then separately the necessary `email-encoding` 0.4.4. Changes only
+the version and registry checksum of these three existing Cargo.lock entries:
+
+| Crate | Previous | Approved | crates.io SHA256 |
+|---|---|---|---|
+| lettre | 0.11.24 | 0.11.26 | `35263186e88019728d6587ceb8f70b0ce8fd1b9eb53de5b0707fbf9aecff237e` |
+| serde_json | 1.0.154 | 1.0.157 | `debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc` |
+| email-encoding | 0.4.3 | 0.4.4 | `3a39e1f97267413d1585683852a5abb1dd99046e53ad175512f193565a1edc2b` |
+
+Identity and dependency metadata come from the authoritative crates.io sparse
+index (`le/tt/lettre`, `se/rd/serde_json`, `em/ai/email-encoding`). All selected
+versions were non-yanked when inspected. Lettre's enabled `builder` feature now
+requires `email-encoding ^0.4.4`; its new `email_address ^0.2.5` requirement is
+already met by 0.2.9. Email-encoding's `memchr ^2.3` is already met by 2.8.3.
+Serde-json has no changed normal dependency requirements. Existing manifest
+constraints admit the approved versions; no manifests, dependency lists, other
+crate identities, npm inputs, resource caps or advisory exceptions change.
+
+The update addresses the fresh blocked Cargo audit: lettre
+RUSTSEC-2026-0665 through RUSTSEC-2026-0669 and serde_json RUSTSEC-2026-0649,
+RUSTSEC-2026-0650 and RUSTSEC-2026-0659. It is not a readiness-cause fix.
+The SHA256-pinned patch must replay on the exact upstream with patches 0001–0004;
+Cargo builds remain `--locked`. The scope regression applies the real patch
+and verifies exactly the three approved versions/checksums while preserving
+all other fixture fields and files. Source/pilot provenance must reject prior
+artifacts without this patch. Fresh Cargo/npm audits, full source/runtime gates
+and both complete browser-inclusive pilots remain required before release.
