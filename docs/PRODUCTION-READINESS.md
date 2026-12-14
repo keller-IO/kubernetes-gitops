@@ -90,6 +90,74 @@ Schnellstart-Checkliste (Reihenfolge):
   `000000010000000300000093` archiviert 18:51:39.542Z.
   Registry-Alt-Token noch aktiv bis Klärung externer Mitnutzer; aktive
   App-Zugänge und übrige Abnahme unverändert offen. Noch kein Restore-PASS.
+- 11.12.2026: Abnahme fortgesetzt. Live ArgoCD Synced/Healthy, App und beide
+  DBs bereit, heutiges Primary-Backup completed, keine zusätzlichen Restarts.
+  Readiness-503 aber inzwischen Event-count 65, zuletzt 09:02:13Z;
+  Ursache und Langzeitstabilität bleiben **offen**. Synthetischer
+  UI/Klick/CSV-Test vom 09.12. ist bereits dokumentiert, nicht erneut offen.
+  Diagnose-Patch lokal mit unveränderter Probe-Semantik implementiert,
+  HTTP-Paket 20/20, Image-Tests 43/43, Repository-Validierung bestanden;
+  unabhängiger Review ohne Befunde. **Nicht deploybar:** frisches Cargo-Gate
+  mit acht Advisories in `lettre`/`serde_json` fehlgeschlagen; vollständiger
+  nativer Testbuild durch SIGKILL unvollständig, weitere Artefakt-/Pilot-Gates
+  ausstehend. Kein neues Image ausgerollt. Passwort-Handoff abgelaufen,
+  aktive Passwort/API-Rotation und Registry-Alt-Token-Widerruf unbestätigt;
+  Restore und Switchover bleiben offen. Details und Belege:
+  [Abnahmeprotokoll](runbooks/ruphish-cluster-acceptance.md#fortsetzung-11122026-live-baseline-und-diagnose-patch).
+
+- 13.12.2026: Nutzer bestätigt ausschließlich drei Registry-Consumers.
+  Registry-Rotation **PASS**: alter Deploy-Token 5 widerrufen/entfernt;
+  dessen Credentials liefern für Ruphish/Kimai/Roundcube jeweils HTTP 401.
+  Neue Tokens 8/9/10 liefern anschließend alle gepinnten Manifeste HTTP 200
+  mit passendem SHA256, ohne Image-Cache. Argo-Anwendungen zuvor jeweils
+  Synced/Healthy, Registry-Secrets Synced. Keine App-/DB-Neustarts ausgelöst.
+  Source-Updates auf `lettre` 0.11.26, `serde_json` 1.0.157 und erforderliches
+  `email-encoding` 0.4.4 nun ausdrücklich freigegeben; neue Build-/Pilot-Gates
+  noch nicht nachgewiesen. Umsetzung lokal unabhängig ohne Befunde reviewt,
+  45 Image-Tests bestanden. Frischer Cargo-Audit ohne die acht bisherigen
+  Advisories, aber weiter FAIL: `serde`, `serde_core`, `serde_derive`
+  1.0.229 zurückgezogen. Nutzer gibt auch diese drei gezielt auf 1.0.230
+  frei. Aktive Passwortänderung vom Nutzer bestätigt; Zugangs-Negativtests,
+  API-Rotation, Restore, Switchover und Readiness-Abnahme bleiben offen.
+- 13.12.2026, Folgestand: Serde-Familie exakt auf 1.0.230 umgesetzt,
+  unabhängig ohne Befunde reviewt. Frisches **Source-Sicherheitsgate PASS**:
+  Cargo exit 0, Root-npm ein LOW/keine höheren Befunde, UI-npm null;
+  47 Image-Tests und Repository-Validierung bestanden.
+  Vollständiger Image-Build läuft unter bisherigen Ressourcenlimits.
+  Noch kein neues geprüftes Runtime-Artefakt oder Browser-Pilot-PASS und
+  keine produktive Image-Umstellung.
+- 13.12.2026, 15:22:33Z: Aktiven API-Key getrennt rotiert, da der
+  exponierte Key trotz bestätigter Passwortänderung noch Zugriff hatte.
+  Unmittelbare Negativ-/Positivtests bestanden: alt 401, neu 200 an
+  nichtmutierendem `/api/settings`. Ersatz plus neues Bootstrap-Passwort
+  SOPS-verschlüsselt vorbereitet und geschützt gesichert; aktives
+  Nutzerpasswort unverändert. **Gesamtrotation noch offen:** GitOps-Cutover
+  und kontrollierter Restart mit erneuten Negativtests, Benutzer-Login-
+  Nachweise und danach finales Restore-Backup fehlen weiterhin.
+  Verschlüsselter Cutover-Vorschlag unabhängig reviewt und lokal durch
+  Build/Test/Secret-Check/Validate geprüft. Erneuter Login-Handoff abgelaufen,
+  deshalb kein Agenten-Nachweis eines neuen erfolgreichen Passwort-Logins.
+- 13.12.2026, vollständiger lokaler Neubau bestanden: 401 Rust- und
+  118 UI-Tests, 74 Upstream-Tests ausdrücklich ignoriert/nicht bestanden;
+  frische Source-Gates grün (Root-npm 3 LOW), Ruphish-Runtime 43 Pakete/
+  null Vulnerabilities, zweimal kompletter Pilot je 10/10 mit 11/11
+  Browser-Schritten, Cleanup vollständig. OCI-Digest
+  `sha256:0d4d640ec7af0f905ec676877f1323abfa3059b922af154009315f53df9a6398`;
+  Archiv/Gates/Digest zusätzlich vom koordinierenden Agenten geprüft.
+  Keine Veröffentlichung oder produktive Image-Umstellung. Separater
+  finaler Review/Rollout, Credential-Restart-Negativtests, Benutzer-Login,
+  Readiness-Ursache/Langzeitfenster, physischer Restore und Switchover
+  bleiben offen. Browser-Testwerkzeug mit 41 HIGH nur unter bestehender
+  nongating Testwerkzeug-Scanregel, nicht Teil des ausgelieferten Images.
+- 13.12.2026, 16:23Z: Finaler unabhängiger Branch-/Evidenz-Review ohne
+  Befunde; geprüftes OCI-Artefakt unter neuem Tag
+  `git-9a7862819653-diag-0d4d640ec7af` veröffentlicht. Registry-Digest und
+  tatsächlicher Manifest-SHA256 stimmen mit dem lokalen Digest überein,
+  alter Tag unverändert, nicht signiert. Neuer Digest und verschlüsseltes
+  Bootstrap-Secret im GitOps-PR vorbereitet. Nutzerfreigabe gilt
+  **nur Veröffentlichung und PR**, nicht Merge/Rollout; Merge löst den
+  Recreate-Rollout aus. Alle produktiven Restart-/Login-/Readiness-/
+  Restore-/Switchover-Gates bleiben offen.
 
 ## 1. Bootstrap & Talos
 

@@ -57,6 +57,30 @@ def clean_bundle():
 
 
 class ReportGateTests(unittest.TestCase):
+    def test_previous_build_without_serde_update_cannot_pass_source_gate(self):
+        bundle = clean_bundle()
+        bundle["source_patches"] = [
+            patch for patch in bundle["source_patches"]
+            if patch["file"] != "patches/0006-serde-family-1.0.230.patch"
+        ]
+        self.assertTrue(self.module().check_sources(bundle))
+
+    def test_previous_build_without_security_update_cannot_pass_source_gate(self):
+        bundle = clean_bundle()
+        bundle["source_patches"] = [
+            patch for patch in bundle["source_patches"]
+            if patch["file"] != "patches/0005-mail-json-security.patch"
+        ]
+        self.assertTrue(self.module().check_sources(bundle))
+
+    def test_previous_build_without_diagnostics_cannot_pass_source_gate(self):
+        bundle = clean_bundle()
+        bundle["source_patches"] = [
+            patch for patch in bundle["source_patches"]
+            if patch["file"] != "patches/0004-readiness-diagnostics.patch"
+        ]
+        self.assertTrue(self.module().check_sources(bundle))
+
     def test_patch_provenance_must_match_approved_build_inputs(self):
         for patches in (None, [], [{"file": "unapproved.patch", "sha256": "a" * 64}]):
             with self.subTest(patches=patches):

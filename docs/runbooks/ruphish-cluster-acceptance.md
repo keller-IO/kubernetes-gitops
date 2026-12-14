@@ -172,6 +172,269 @@ Storagefehler, Deadline und Lifecycle nicht. Deshalb als nächsten Schritt
 den geplanten semantikerhaltenden Diagnose-Patch testen, nicht pauschal
 Timeouts erhöhen. Readiness bleibt **OFFEN**, kein Ursachenfix behauptet.
 
+### Fortsetzung 11.12.2026: Live-Baseline und Diagnose-Patch
+
+Auftrag: interne Abnahme fortsetzen; Kunden-Kick-off und Empfängerliste sind
+laut Nutzer vorhanden, Kampagne „Urlaubsplanung 2027“ für die folgende Woche
+geplant. Dies ist keine Versandfreigabe. Keine Empfänger importiert,
+kein Mailer aktiviert, keine produktiven Ressourcen geändert.
+
+Read-only-Prüfung über den eingeschränkt berechtigten MCP-Endpunkt,
+11.12.2026 etwa 09:23–09:25Z:
+
+| Prüfung | Ergebnis |
+|---|---|
+| ArgoCD `app-ruphish` | Synced/Healthy, verglichene Revision `dc4328a6e4746347dabb887725b70874daa68dcf` |
+| App / Datenbank | App 1/1, CNPG 2/2 bereit; Primary `ruphish-pg-1`, Standby `ruphish-pg-2` |
+| Identität / Neustarts | App-Pod-UID `e53c0a48-c8f0-4881-a43c-515c594685e4`, vier historische Erststart-Restarts, läuft seit 07.12. 15:22:12Z; beide DBs null Restarts |
+| Backup | `ruphish-pg-20261211024000`, target primary, completed; Barman-ID `20261211T024001`, 02:40:01–02:40:11Z; End-WAL `0000000100000003000000F3` in diesem Lauf **nicht** gesondert gegen Archive-Log geprüft |
+| CNPG-Conditions | Ready, ContinuousArchiving und LastBackupSucceeded True; vier tägliche und zwei Incident-Backups als completed gelistet |
+| Readiness | Event-count **65**, first 07.12. 16:43:03Z, last 11.12. 09:02:13Z; gegenüber dem dokumentierten Zähler 56 neun weitere Meldungen, keine Vollerfassung aller Probes |
+| HTTPS | Einmaliger GET `/health/ready` um 09:24:03Z: 200, no-store, HSTS; reguläre Zertifikatsprüfung, kein zusätzlicher Poller |
+| Exposition | Mailer weiterhin deaktiviert, Phish-Listener nur Loopback laut App-Startlog; Ingress-Allowlist unverändert; externes 403 nicht erneut geprüft |
+
+Die App-Logs enthalten nur Startup/Ready und keine klassifizierten
+Probe-Fehler. Die aktuellen Statusdaten beweisen keine Ursache der 503 und
+keine Langzeitstabilität. Historische SQL-/Hubble-Befunde wurden nicht
+erneut als vollständiger Nachweis gewertet. Restore und Switchover bleiben
+offen; das Tagesbackup liegt vor den noch unbestätigten aktiven Rotationen.
+
+Persistente MCP-Belege unter `~/ruphish-evidence/`:
+`20261211T092318Z-cluster-readonly`,
+`20261211T092403Z-cluster-readonly`,
+`20261211T092447Z-cluster-readonly`.
+Der erste Versuch `20261211T092200Z-cluster-readonly` ist **kein**
+Abnahmenachweis: parallele JSON-RPC-Anfragen mit gleicher ID lieferten
+Timeouts und eine falsch zugeordnete Ressource. Danach ausschließlich
+sequenziell mit eindeutigen IDs geprüft.
+
+**Lokaler Diagnose-Patch, noch kein deploybares Artefakt:**
+
+- `0004-readiness-diagnostics.patch`, SHA256
+  `55d76b7e52b8f30ed8bdd276470e698e95deaf1eb9351d2511d71ee1d9700630`;
+  feste Fehlercodes und monotone Dauer, keine Storage-Error-Texte.
+  Semaphore, 1-s-Deadline, bool-Wrapper, Lifecycle-/Schema-Schutz und
+  HTTP-Status/JSON/no-store bleiben unverändert.
+- RED→GREEN-Nachweise und Testlogs:
+  `~/ruphish-evidence/20261211-readiness-diagnostics/`.
+  Rust-Health 11/11, gesamtes HTTP-Paket 20/20;
+  Python-Image-Tests 43/43; `just validate` erfolgreich, 887/887
+  gerenderte Ressourcen valide. Dies ist kein vollständiger Sourcebuild
+  und kein sauberer globaler Security-Scan.
+- Unabhängiger Read-only-Review des lokalen Patches: keine Critical-,
+  Important- oder Minor-Befunde; ausdrückliches **Nein zur Deployment-Reife**.
+- Frisches Cargo-Security-Gate **FAIL**: acht Advisory-Fehler,
+  `lettre` RUSTSEC-2026-0665 bis -0669 und `serde_json`
+  RUSTSEC-2026-0649/-0650/-0659. Abhilfe benötigt separat freigegebene
+  Dependency-Patches; laut Audit mindestens `lettre` 0.11.26 und
+  `serde_json` 1.0.157. Keine Ausnahmen oder Gate-Abschwächung.
+- Vollständiger nativer Workspace-Testbuild unvollständig:
+  `campaign_storage`-Compiler und `startup_database`-Linker mit SIGKILL
+  unter unverändertem 4-GiB-Limit beendet. Kein Suite-PASS.
+  Release-/WASM-Build, Runtime-Scan und Browser-Pilot nicht abgeschlossen;
+  kein neuer produktiver Digest, keine Veröffentlichung oder Ausrollung.
+- Browser-Handoff zur aktiven Passwortänderung abgelaufen; Änderung und
+  Negativtest **nicht bestätigt**. API-Rotation und Registry-Alt-Token-
+  Widerruf ebenfalls weiterhin offen. Keine Secret-Werte erfasst.
+
+Nächste Gates: Dependency-Abhilfe ausdrücklich abstimmen; alle Build- und
+Pilot-Gates bestehen; Diagnose kontrolliert per GitOps ausrollen und
+Fehlerpfad beobachten. Aktive Zugänge einschließlich Negativtests rotieren,
+danach neues Restore-Backup mit archiviertem End-WAL; physischer Restore,
+erst anschließend geplanter Switchover. Keine Ursachen-/Produktionsfreigabe
+aus dem lokalen Diagnose-Patch ableiten.
+
+### Registry-Widerruf 13.12.2026
+
+Der Nutzer bestätigte ausdrücklich: ausschließlich Ruphish, Kimai und
+Roundcube nutzen den alten gemeinsamen Registry-Token. Im Incident
+`ruphish-prod-abnahme` wurde deshalb der bereits ausgerollte Cutover
+abgeschlossen, ohne App-/DB-Neustarts oder Manifeständerungen:
+
+- Vorprüfung: alle drei Argo-Anwendungen Synced/Healthy an Revision
+  `dc4328a6e4746347dabb887725b70874daa68dcf`; ihre Registry-Secrets Synced.
+  Die drei verschlüsselten Quelldateien stimmen zwischen dieser Revision
+  und dem lokalen Prüfstand überein.
+- Authority-Metadaten: alter Token `kellerio-pull` (5) sowie Ersatz-Tokens
+  8/9/10 zunächst aktiv, jeweils ausschließlich `read_registry`.
+  Authentifizierungsidentitäten gegen die tatsächlichen Authority-Metadaten
+  geprüft, nicht aus einem vermuteten Benutzernamensmuster abgeleitet.
+- Vor Widerruf: alte und neue Auth jeweils an allen drei gepinnten
+  Manifest-Digests mit HTTP 200 und SHA256-Übereinstimmung geprüft.
+  Direkte Registry-GETs, kein lokaler Image-Cache.
+- 13.12. etwa 08:14:44–08:14:50Z: Token 5 bei GitLab widerrufen/entfernt.
+  Danach neue Token-Anforderungen mit den alten Credentials für **alle
+  drei** Repositories HTTP **401**; Token 5 in Authority-Metadaten
+  widerrufen oder nicht mehr vorhanden. Bereits vorher ausgegebene
+  kurzlebige Registry-Bearer-Tokens wurden damit nicht separat untersucht.
+- Nach Widerruf: alle drei neuen Credentials weiterhin Token-/Manifest-
+  HTTP 200, jeweiliger Manifest-SHA256 unverändert passend.
+  **Registry-Rotation einschließlich Negativtests PASS.**
+
+Secret-freier Report:
+`~/ruphish-evidence/20261213T081450115517Z-registry-revoke.json`;
+Vorprüfung:
+`~/ruphish-evidence/20261213T081428189901Z-registry-verify-only.json`.
+Credentials nur im Prozess verarbeitet, keine Ausgabe oder Authdateien.
+Ein Rückwechsel auf den widerrufenen Token ist keine Rückfalloption.
+
+Der Nutzer hat außerdem die gezielten Source-Abhängigkeiten
+`lettre` 0.11.26, `serde_json` 1.0.157 und die dafür zwingend benötigte
+transitive Abhängigkeit `email-encoding` 0.4.4 freigegeben.
+Patch `0005-mail-json-security.patch` lokal umgesetzt, Commit `0e2b9c3`:
+Lockfile ausschließlich diese drei Versionen/Prüfsummen geändert; 45
+Python-Tests, unveränderte Paket-/Dependency-Listen und sauberes
+Upstream-Replay geprüft. Unabhängiger Review ohne Befunde.
+`just validate` erfolgreich, 887 valide gerenderte Ressourcen.
+Die acht bisherigen Advisories fehlen im neuen Audit, das Gate bleibt
+jedoch **FAIL** wegen zurückgezogener `serde`, `serde_core` und
+`serde_derive` 1.0.229. Kein neuer Rust-/Runtime-/Pilot-PASS.
+Der Nutzer hat anschließend auch diese drei Pakete exakt auf 1.0.230
+freigegeben; alle drei sind laut crates.io-Index nicht zurückgezogen.
+Die Folgemaßnahme ist lokal umgesetzt, Commit `d7d666d`:
+`0006-serde-family-1.0.230.patch`, SHA256
+`dfd00291213229951c1b1c2ef60b90ab9545dfc67a7b1e16cab2b9a42b066eb5`.
+Exakt drei Versionen/Prüfsummen ändern sich; Paket-/Dependency-Listen und
+Manifeste bleiben unverändert. Zwei neue Tests RED→GREEN, 47 Image-Tests
+bestanden; unabhängiger Review ohne Befunde.
+
+**Frisches Source-Sicherheitsgate nun PASS**: Cargo exit 0,
+666 Pakete, Root-npm ein LOW, keine höheren npm-Befunde, UI-npm null.
+Alle sechs Patch-Identitäten und tatsächlicher Lockfile-Hash stimmen.
+`just validate` erfolgreich, 129 Python-Tests und 887 valide Ressourcen.
+Belege:
+`~/ruphish-evidence/20261213-serde-family-gates/fresh-audit-summary.json`.
+Vollständiger Source-/Image-Build unter unveränderten 4-GiB-/zwei-CPU-
+Grenzen gestartet; zu diesem Zwischenstand noch **kein** Artefakt-,
+Runtime- oder vollständiger Pilot-PASS. Das Source-Gate ersetzt diese
+noch ausstehenden Nachweise nicht.
+
+Der Nutzer bestätigt am 13.12., das aktive Adminpasswort nach der
+Offenlegung bereits geändert zu haben. Dies ist eine Nutzerbestätigung,
+kein durch den Agenten ausgeführter Login-/Negativtest und keine
+API-Rotation. Die Zugangs-Abnahme bleibt bis zu den vollständigen
+Positiv-/Negativtests einschließlich Restart offen. Physischer Restore,
+Switchover und Readiness-Abnahme bleiben offen; keine Versandfreigabe.
+
+### Aktiver API-Key 13.12.2026
+
+Im freigegebenen Incident `ruphish-prod-abnahme` wurde der aktive API-Key
+um 15:22:33Z separat rotiert. Ein vorheriger nichtmutierender
+`GET /api/settings` mit dem exponierten Bootstrap-API-Key war weiterhin
+HTTP 200: die vom Nutzer bestätigte Passwortänderung allein hatte ihn
+nicht ungültig gemacht.
+
+- Schnittstelle am gepinnten Source geprüft: `POST /api/reset`,
+  leeres URL-encoded Formular mit Bearer-Auth; die geheime Response `data`
+  ausschließlich im Prozess verarbeitet.
+- Reset HTTP 200; anschließend alter Key an `GET /api/settings`
+  HTTP **401**, neuer Key HTTP **200**, erwartete Settings-Struktur.
+  Keine Account-/Kampagneninhalte ausgegeben.
+- Neuer API-Key und ein unabhängig zufälliges neues Bootstrap-Passwort
+  SOPS-verschlüsselt in `apps/base/ruphish/secret.sops.yaml` vorbereitet.
+  Nur diese beiden Secret-Felder ändern sich; Metadaten unverändert.
+  Das aktive Nutzerpasswort wurde durch das Skript **nicht** geändert.
+- Verschlüsselter Ersatz zusätzlich im eigenen Verzeichnis mit Modus 0700:
+  `~/ruphish-evidence/20261213T152233137022Z-api-rotation/secret.sops.yaml`.
+  Secret-freier Report dort in `report.json`; Konsistenz des Repo-Secrets
+  mit dem gesicherten verschlüsselten Ersatz im Prozess geprüft.
+  Temporäre Klartext-Recovery-Datei nach verifizierter Verschlüsselung
+  entfernt. Keine Secret-Werte in Chat, Argumenten oder Logs.
+
+**Aktive API-Rotation einschließlich unmittelbarer Negativtests PASS.**
+Noch **kein vollständiger Credential-PASS**: SOPS-/GitOps-Cutover,
+kontrollierter App-Rollout, neuer Login/Passwort-Negativtest durch den
+Nutzer und erneute API-Negativtests nach Restart stehen aus.
+Das finale Restore-Backup muss nach diesen Schritten entstehen.
+Keine bestehenden Backups als abschließenden Restore-Nachweis verwenden.
+
+Unabhängiger Review des verschlüsselten Cutover-Vorschlags ohne Befunde;
+Reviewer prüfte keine Klartextwerte. Prozess-only-Konsistenzprüfung
+durch den ausführenden Agenten bestanden. Repository-Verifikation
+`just build && just test && just secrets-check && just validate` erfolgreich;
+vollständiges Log im oben genannten geschützten Evidence-Verzeichnis.
+Ein neuer Browser-Handoff für den Login mit dem geänderten Passwort
+lief erneut ab; danach weiterhin Login-Seite. Kein neuer Login-PASS
+behauptet. Die ursprüngliche Nutzerbestätigung der Passwortänderung bleibt
+davon getrennt dokumentiert.
+
+### Vollständiger lokaler Neubau und Pilot 13.12.2026
+
+Nach den sechs genehmigten Patches ist der vollständige lokale
+Source-/Runtime-Build bestanden, nicht nur das vorgezogene Source-Gate:
+
+| Prüfung | Ergebnis |
+|---|---|
+| Nativer Rust-Testlauf | 401 bestanden, null fehlgeschlagen; **74 ignoriert**, nicht als bestanden gezählt (39 MySQL, 33 PostgreSQL, ein exakter Binary-Test, ein Messworkload) |
+| UI-Artefakttests | 118 bestanden |
+| Frische Source-Audits im Fullbuild | Cargo exit 0; Root-npm **3 LOW**, keine höheren; UI-npm null |
+| Ruphish-Runtime | 43 erkannte OS-Pakete, null Vulnerabilities |
+| Vollständige PostgreSQL-/Browser-Piloten | Zweimal je **10/10 Fälle und 11/11 Browser-Schritte**, synthetisch, kein Versand |
+| Cleanup | Null verbleibende eigene Pilot-Container, -Volumes oder -Netze |
+| Repository | `just validate` erfolgreich, 129 Python-Tests und 887 valide Ressourcen |
+| Ressourcen | Unverändert 4 GiB und zwei CPUs, keine Serialisierungsabweichung nötig |
+
+Image-ID:
+`sha256:93c1895f4e8172e88f7e9585455b60159c6be30882e7fb2bc8cb17c01f94f78e`.
+OCI-Manifestdigest:
+`sha256:0d4d640ec7af0f905ec676877f1323abfa3059b922af154009315f53df9a6398`.
+Alle sechs Patch-Identitäten sind im Artefakt und in beiden Piloten
+enthalten. Belege persistent unter
+`~/ruphish-evidence/20261213-serde-family-gates/verification-final.json`.
+Der koordinierende Agent hat `check_reports.py` gegen das Artefakt
+erneut erfolgreich ausgeführt, `archive.sha256` geprüft und den
+OCI-Manifestdigest mit `skopeo inspect` identisch neu berechnet.
+
+Abgrenzung: Das nicht ausgelieferte Browser-Testimage hat 41 HIGH-
+Scanbefunde (13 OS, 28 Sprachpakete), zusätzlich niedrigere Befunde;
+sein npm-Gate besteht. Dessen Runtime-Scan wird gemäß bestehender
+Testwerkzeug-Freigabe nur erfasst, nicht gegatet. Keine neue Ausnahme
+oder Gate-Abschwächung; dies betrifft **nicht** das Ruphish-Runtime-Image.
+
+Noch keine Veröffentlichung oder produktive Image-Umstellung. Abschluss-
+Review der gesamten lokalen Änderung und der tatsächlichen Gate-Belege
+folgt. Die lokale Abnahme beweist weder den produktiven Readiness-
+Fehlergrund noch die CNPG-/Garage-Wiederherstellung oder den Switchover.
+Die separate Rollout-Freigabe und alle offenen Cluster-Gates bleiben
+erforderlich; kein Kampagnen-PASS.
+
+### Veröffentlichung und PR-Freigabe 13.12.2026
+
+Der finale unabhängige Whole-Branch-/Evidenz-Review hat keine Critical-,
+Important- oder Minor-Befunde ergeben. Der Reviewer hat Artefakt-Gates,
+Archivprüfsumme, beide tatsächlichen Pilotberichte und Patch-Provenienz
+geprüft; lokale Artefakt-Reife bestätigt, Produktionsabnahme ausdrücklich
+nicht bestätigt.
+
+Der Nutzer hat **Veröffentlichung und PR-Erstellung** freigegeben,
+**nicht Merge oder Rollout**. Das unveränderte OCI-Archiv wurde um
+16:23:36–16:23:43Z mit `--preserve-digests` veröffentlicht:
+
+`registry.jit-creatives.de/jit/container-rebuilds/ruphish:git-9a7862819653-diag-0d4d640ec7af@sha256:0d4d640ec7af0f905ec676877f1323abfa3059b922af154009315f53df9a6398`
+
+Tag vorher als nicht vorhanden geprüft; alter Tag nicht überschrieben.
+Registry-Digest und SHA256 des tatsächlichen Registry-Manifests
+entsprechen beide dem lokal geprüften OCI-Manifestdigest.
+Nicht signiert. Temporäre Registry-Authdatei entfernt.
+Secret-freier Veröffentlichungsreport:
+`~/ruphish-evidence/20261213T162336126972Z-registry-publication/report.json`.
+
+Der PR kombiniert den neuen Image-Digest mit dem vorbereiteten
+verschlüsselten Bootstrap-Secret, damit beim späteren kontrollierten
+Restart keine alten Bootstrap-Werte mehr geladen werden. Recreate
+bedeutet dabei kurze interne Unterbrechung. Mailer bleibt deaktiviert,
+DB-/Probe-/Policy-Konfiguration unverändert.
+**Merge ist der Rollout**; erst nach CI/Review und Entscheidung des
+Nutzers. Danach Benutzer-Login und alte Passwort/API-Credentials negativ
+prüfen, Readiness-Gründe beobachten und die übrigen Abnahme-Gates schließen.
+
+Der fertige PR-Stand wurde mit `just validate` erfolgreich geprüft.
+Zusätzlich alle GitOps-Quellen mit synthetischen SOPS-Payloads gerendert
+und das Ruphish-Overlay kontrolliert: 13 Ressourcen, neuer erwarteter
+Digest, eine Recreate-App-Replik mit Mailer aus, unveränderte Probes/
+Hardening/Ingress-Allowlist, nur App-ClusterIP 3333, kein HPA, CNPG weiter
+zwei Instanzen mit gepinntem Image und Ressourcen.
+
 ## Rendern ohne Geheimnisse in Logs
 
 `scripts/render.sh` ruft KSOPS auf und kann mit lokalen Schlüsseln echte
