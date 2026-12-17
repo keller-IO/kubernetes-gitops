@@ -14,6 +14,7 @@ Pro Vorgang eine Markdown-Datei.
 - [cluster-inspection-2026-11-29.md](cluster-inspection-2026-11-29.md) — Read-only-Bestandsaufnahme: NetBox-Backup-End-WAL nicht archiviert, Alarme, Speicher, Slots, Backups und Ceph.
 - [cluster-inspection-2026-12-08.md](cluster-inspection-2026-12-08.md) — Ruphish-WAL-Fehlalarm korrigiert; Sollzustand, Slots, Backups, PVCs sowie externe Ceph-/DB-/Zustellungsprobleme geprüft.
 - [cluster-inspection-2026-12-10.md](cluster-inspection-2026-12-10.md) — Read-only-Bestandsaufnahme mit Backup-, Speicher- und Alarmabnahme sowie Maßnahmen für externen Ceph- und Corosync-Betrieb.
+- [cluster-inspection-2026-12-17.md](cluster-inspection-2026-12-17.md) — Read-only-Bestandsaufnahme: vmalert-Timeouts, Ceph-Health- und Kapazitätsbefund, Speicher, CNPG-WAL/Backups und offene Verifikationen.
 - [netbird-cluster-access.md](netbird-cluster-access.md) — Read-only-Clusterzugang ueber den jit-Tenant und Proxy-Policy-Diagnose.
 
 - [inbetriebnahme.md](inbetriebnahme.md) — Go-Live-Checkliste (Blaupause → Produktion),
