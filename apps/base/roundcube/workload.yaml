@@ -11,20 +11,11 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: roundcube }
     spec:
-      imagePullSecrets:
-        - name: gitlab-registry
       containers:
         - name: roundcube
-          # Voruebergehend eigener Rebuild (seit 21.10.2026, erneuert 20.11.2026): die Upstream-Images
-          # hinken den PHP-Sicherheitsreleases hinterher (21.10.: CVE-2026-109618/-109619;
-          # 19.11.: CVE-2026-126714/-129481, roundcube/roundcubemail:1.7.5-apache hat noch 8.4.27).
-          # Gebaut aus roundcube/roundcubemail-docker@2297664 (apache/Dockerfile, --target root,
-          # ROUNDCUBEMAIL_VERSION=1.7.4) auf docker.io/library/php:8.4-apache@sha256:20da4cbf…
-          # (PHP 8.4.28, Build 19.11.2026). Module, Entrypoint, INI und vendor/ identisch zum Vorgaenger.
-          # Zurueck auf roundcube/roundcubemail:<version>-apache@<digest>, sobald Upstream PHP >= 8.4.28 hat
-          # (Release-Builds montags 02:23 UTC, roundcube/roundcubemail-docker#468); dann auch
-          # imagePullSecrets und registry-pull.sops.yaml wieder entfernen.
-          image: registry.jit-creatives.de/jit/container-rebuilds/roundcubemail:1.7.4-apache-php8.4.28@sha256:4ca6fb295fb08d5bdda9efc87a022d2705d07f01281ec657c82ce9063b971635
+          # Wieder Upstream seit 18.12.2026 (vorher eigene Rebuilds wegen verspaeteter PHP-Fixes).
+          # Digest = Build vom 17.12.2026 mit PHP 8.4.29 (PHP-Sicherheitsrelease 17.12.2026).
+          image: roundcube/roundcubemail:1.7.7-apache@sha256:8641bc68a66dac8929aef6782c32c18aa247413a0f0b571e16204039ad2e5497
           ports: [{ containerPort: 80 }]
           env:
             # Ohne dies deaktiviert Composer (läuft als root) den roundcube/
