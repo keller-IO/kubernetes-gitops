@@ -114,11 +114,16 @@ vom Vortag ist die aktuelle Degradation neu: zuerst 495/497, kurz darauf
 496/497 `active+clean`. Die vmimages-PG `9.15` erholte sich; die Kubernetes-PG
 `13.d` blieb `active+undersized+degraded+remapped+backfilling`, mit
 `up=[5,0,6]`, `acting=[0,6]`. Noch 1.081 Objekte (0,007 %) waren degradiert;
-Recovery lief mit 3,4–5,5 MiB/s. Gesunde Kubernetes-Pods ersetzen hier keine
-vollständige Storage-Redundanz.
+Recovery lief mit 3,4–5,5 MiB/s. Die Abschlussprobe um **21:29:19 UTC**
+bestätigte die Erholung: **497/497 PGs `active+clean`**, keine degradierten
+Objekte und kein Backfill mehr. Der vorübergehende Redundanzverlust ist
+aufgelöst; gesunde Pods allein hätten ihn nicht ausgeschlossen.
 
 OSD 5 zeigte in zwei Messungen 431 beziehungsweise 485 ms Commit-/Apply-
-Latenz; die anderen OSDs lagen bei 1–8 ms (Vortag: maximal 5 ms). Neu ist
+Latenz; die anderen OSDs lagen dabei bei 1–8 ms (Vortag: maximal 5 ms).
+In der Abschlussprobe hatte OSD 1 noch 248 ms, OSD 5 111 ms und OSD 8 20 ms;
+die Latenzen bleiben somit wechselnd erhöht, obwohl die PGs wieder sauber sind.
+Neu ist
 außerdem eine BlueFS-DB-Stalled-Read-Warnung für OSD 1; dessen niedrige aktuelle
 Latenz widerlegt den Stall nicht. Historische BlueStore-Slow-Ops für OSD
 0/1/6/8/10 bestehen fort. Rohbelegung: 74,52 %, 3,5 TiB frei. OSD 1 liegt bei
@@ -131,8 +136,9 @@ Zusammenhang mit dem cp2-Ausfall ist nicht nachgewiesen.
 
 ## Priorisierter Betriebsplan
 
-1. **Aktuelle Ceph-Degradation zuerst bearbeiten.** Der externe Storage-Betrieb
-   soll Recovery und PG `13.d` verfolgen, OSD 5 samt Gerät/Host und OSD 1 samt
+1. **Ceph-Latenzen und Redundanzstabilität zuerst bearbeiten.** Der externe
+   Storage-Betrieb soll die abgeschlossene Recovery und den stabilen Zustand
+   von PG `13.d` nachverfolgen, OSD 5 samt Gerät/Host und OSD 1 samt
    BlueFS-DB-Logs untersuchen. Kapazitätsreserve und Zweck von `noout` klären;
    keine Flags blind entfernen. Abnahme: 497/497 PGs `active+clean`, keine
    wiederkehrenden Stalls, stabile I/O-Latenzen und ausreichender Headroom.
