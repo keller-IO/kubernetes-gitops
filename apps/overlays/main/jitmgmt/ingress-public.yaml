@@ -11,6 +11,22 @@ metadata:
     nginx.org/redirect-to-https: "true"
     nginx.org/client-max-body-size: "10m"
     nginx.org/proxy-read-timeout: "120s"
+    # HTTP/2 und gzip nur fuer diesen Host (Ladezeit/SEO, 04.12.2026). Im
+    # Controller ist beides aus; /css/, /js/ und HTML kamen unkomprimiert ueber
+    # HTTP/1.1 (CSS+JS der Startseite 482 KB statt ~100 KB). /static/ liefert
+    # WhiteNoise schon vorkomprimiert, nginx komprimiert das nicht doppelt.
+    # ACHTUNG: Wird http2 spaeter global eingeschaltet (ConfigMap-Key `http2`),
+    # hier `http2 on;` entfernen -- doppelt im selben Server-Block bricht den
+    # nginx-Reload fuer ALLE Hosts. Ein globales gzip im http-Kontext stoert nicht.
+    # Getestet mit nginx 1.31.10 lokal (Syntax, h2 nur fuer diesen Host).
+    nginx.org/server-snippets: |
+      http2 on;
+      gzip on;
+      gzip_vary on;
+      gzip_proxied any;
+      gzip_comp_level 5;
+      gzip_min_length 1024;
+      gzip_types text/css application/javascript text/javascript application/json application/xml image/svg+xml text/plain;
 spec:
   ingressClassName: nginx
   tls:

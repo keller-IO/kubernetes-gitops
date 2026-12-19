@@ -95,7 +95,7 @@ spec:
                 - { name: work, mountPath: /work }
           containers:
             - name: rclone
-              image: rclone/rclone:1.75.2 # renovate: image=rclone/rclone
+              image: rclone/rclone:1.76.0 # renovate: image=rclone/rclone
               command: ["/bin/sh", "-c"]
               args:
                 - |

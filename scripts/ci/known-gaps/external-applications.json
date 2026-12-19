@@ -50,5 +50,31 @@
       }
     },
     "reason": "Existing external GitLab application: manifests and delivery belong to its own repo. Freeze the complete spec until this CI can render the external source without production credentials."
+  },
+  {
+    "name": "app-wurzla",
+    "spec": {
+      "project": "apps",
+      "source": {
+        "repoURL": "https://gitlab.jit-creatives.de/tommy/wurzla.git",
+        "targetRevision": "main",
+        "path": "k8s"
+      },
+      "destination": {
+        "server": "https://kubernetes.default.svc",
+        "namespace": "wurzla"
+      },
+      "syncPolicy": {
+        "automated": {
+          "prune": true,
+          "selfHeal": true
+        },
+        "syncOptions": [
+          "CreateNamespace=true",
+          "ServerSideApply=true"
+        ]
+      }
+    },
+    "reason": "External GitLab application (same pattern as app-tonu): manifests and delivery belong to its own repo. Freeze the complete spec until this CI can render the external source without production credentials."
   }
 ]

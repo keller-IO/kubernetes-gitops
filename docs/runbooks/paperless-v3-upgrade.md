@@ -453,6 +453,16 @@ Beim ersten 3.x-Sync:
 | Watchdog | Lauf `paperless-watchdog-29909640` mit Image 3.4.2: beide Pushes erfolgreich |
 | Nacharbeit | Startup-Probe auf 5 min, `paperless-restore-test.sh` waehlt MD5 oder SHA-256 nach Laenge der Pruefsumme (unter 3.x noch nicht gelaufen), #415 ohne Merge geschlossen |
 
+### Update auf 3.5.1 und LLM-Index, 05.12.2026
+
+| Pruefung | Ergebnis |
+|---|---|
+| Vorbedingung | NAS 192.168.2.75 war seit 03.12. aus; ohne NAS haengt ein neuer Pod am SMB-Consume-Mount. Nach Wiedereinschalten `nasnfs` in Halbe und auf u22 aktiviert, Mount auf allen 10 Halbe-Nodes und u22 geprueft, Consume-Mount im alten Pod beschreibbar |
+| #554 (3.5.1) | App, Watchdog und Offsite-Export auf 3.5.1; Watchdog-CronJob mit ausdruecklichem `suspend: false` (am 03.12. per `kubectl patch` pausiert). Migrationen `documents.0028`-`0030` `OK`, 822 Dokumente, `memory.peak` 792 MiB, Login 200, keine Fehler im Log |
+| ALLOWED_HOSTS | 3.5 erlaubt mit `PAPERLESS_URL` nur `paperless.savar.de` und `localhost`; alle Clients nutzen den Namen, Probes sind TCP |
+| Watchdog | manueller Lauf mit 3.5.1: beide Pushes HTTP 200 |
+| #494 (LLM-Index) | Pod mit `PAPERLESS_AI_*`; Test-Embedding ueber LiteLLM -> SAIA ok (2560 Dim.). Erstaufbau tagsueber per `rebuild` brach nach 296 von 822 Dokumenten am SAIA-Stundenlimit ab; Rest ueber den naechtlichen Update-Task (02:10). Details ADR 0011 |
+
 ## Rollback
 
 Nach dem ersten 3.x-Start nicht nur den Image-Tag zuruecksetzen. Stattdessen:

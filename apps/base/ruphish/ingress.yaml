@@ -1,0 +1,38 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ruphish
+  namespace: ruphish
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.org/ssl-redirect: "true"
+    nginx.org/redirect-to-https: "true"
+    # Ruphish setzt Secure/__Host- an Cookies nur mit eigenem TLS (use_tls).
+    # Hinter diesem TLS-Ingress mit HTTP-Upstream verhindert HSTS, dass der
+    # Browser die Session je ueber HTTP schickt.
+    nginx.org/hsts: "true"
+    nginx.org/hsts-max-age: "31536000"
+    # Nur intern (Muster phpmyadmin), ohne Pod-Netz 10.0.0.0/8:
+    #   192.168.0.0/16  LAN; NetBird-Routing-Peers maskieren auf ihre LAN-IP
+    #   100.64.0.0/10   NetBird
+    # Ob sich das auf NetBird allein einengen laesst, klaert die Abnahme (Ingress-Log).
+    nginx.org/server-snippets: |
+      allow 192.168.0.0/16;
+      allow 100.64.0.0/10;
+      deny all;
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [ruphish.jit.services]
+      secretName: ruphish-tls
+  rules:
+    - host: ruphish.jit.services
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ruphish
+                port:
+                  name: http

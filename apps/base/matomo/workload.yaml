@@ -32,6 +32,8 @@ spec:
         # Wert hochsetzen, damit der Rollout den Pod neu startet.
         jit-creatives.de/matomo-config-rev: "2026-11-17-proxy-ips"
     spec:
+      imagePullSecrets:
+        - name: gitlab-registry
       # Das Image entpackt /usr/src/matomo nur, wenn /var/www/html noch kein
       # matomo.php hat (/entrypoint.sh). Auf dem PVC blieb der Code daher fuer
       # immer auf dem Stand der Erstinstallation: bis 23.10.2026 lief unter dem
@@ -53,8 +55,7 @@ spec:
       initContainers:
         - name: upgrade-code
           # Muss immer dasselbe Image wie der matomo-Container sein.
-          # renovate: image=matomo
-          image: matomo:5.14.3-apache@sha256:ba13c4fc70f67c5b68a441cba06ae12904e58318ba86fcbf6603bd4bf5ee35c6
+          image: registry.jit-creatives.de/jit/container-rebuilds/matomo:5.14.4-apache-php8.4.29@sha256:68ce9c55b68224bda12a1d24b1c2a19f5162fa22bead2b436ecd8f39e1e4eb1d
           command: ["/bin/sh", "-euc"]
           args:
             - |
@@ -111,9 +112,13 @@ spec:
             readOnlyRootFilesystem: true
       containers:
         - name: matomo
-          # Digest = Build vom 19.11.2026 mit PHP 8.4.28 (CVE-2026-126714/-129481 u. a.).
-          # renovate: image=matomo
-          image: matomo:5.14.3-apache@sha256:ba13c4fc70f67c5b68a441cba06ae12904e58318ba86fcbf6603bd4bf5ee35c6
+          # Eigener Rebuild (19.12.2026): das offizielle Image gibt es nur noch als 6.x, 5.14.3
+          # blieb auf PHP 8.4.28. Gebaut aus matomo-org/docker@3e97114 (apache/Dockerfile) mit
+          # MATOMO_VERSION=5.14.4 auf docker.io/library/php:8.4-apache@sha256:9df9c883…
+          # (PHP 8.4.29, PHP-Sicherheitsrelease 17.12.2026). Renovate aktualisiert das nicht.
+          # Entfaellt mit dem Umstieg auf matomo:6.x-apache; dann auch imagePullSecrets und
+          # registry-pull.sops.yaml entfernen.
+          image: registry.jit-creatives.de/jit/container-rebuilds/matomo:5.14.4-apache-php8.4.29@sha256:68ce9c55b68224bda12a1d24b1c2a19f5162fa22bead2b436ecd8f39e1e4eb1d
           ports: [{ containerPort: 80, name: http }]
           env:
             - name: MATOMO_DATABASE_ADAPTER

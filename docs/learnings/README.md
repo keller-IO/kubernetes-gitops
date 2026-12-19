@@ -3,13 +3,21 @@
 Destillierte Erkenntnisse aus Operationen, die nicht beim ersten Versuch funktioniert haben.
 Format und Kriterien: siehe AGENTS.md → „Operational Learnings".
 
+- [Ruphish: Quellbuild und lokaler Pilot](ruphish-source-build-and-local-pilot.md) —
+  getrennte Cargo/npm/OS-Abdeckung, nachvollziehbare Sicherheits-Patches,
+  minimale geprüfte Runtime und Run-Label-sicheres Cleanup bei Abbruch.
+
 - [Talos: sichere Drains und Homelab-Learnings](talos-upgrade-drain-safety.md) —
   SUC ohne Self-Block, echte Recovery-Pausen, CNPG-/Webhook-Gates und getrennte
   Aktivierung nach Cluster-Abnahme.
 
 - [Agent-Guardrails](agent-command-guardrails.md) — Agenten arbeiten via GitOps/PR;
   Live-Cluster-Zugriff bleibt read-only und CI blockiert gefaehrliche Automationsmuster.
+- [MCP-Abnahme: namespaced Rechte](mcp-abnahme-namespaced-rechte.md) —
+  Healthy ersetzt keine Backup-/Policy-Abnahme; begrenzte Leserechte statt
+  globaler RBAC-Erweiterung, Rendern ohne echte Secrets in Logs.
 - [Alertmanager-Mail durch Rspamd abgewiesen](alertmanager-mail-rspamd-rejection.md) — SMTP-Handshake und gueltige Konfiguration belegen keine Zustellung; langer Standardbetreff und fehlender Klartextteil loesten den Spamfilter aus.
+- [vmalert query bursts can exceed VMSingle's short queue](vmalert-query-queue-429.md) — kurze Queue-Timeouts koennen bei temporaeren Suchspitzen 429-Fehler erzeugen; Fehlerzaehler und VMSingle-Speicher gemeinsam beobachten.
 - [ArgoCD dauerhaft OutOfSync](argocd-dauerhaft-outofsync.md) — nicht Drift, sondern
   vom API-Server/Operator ergaenzte Default-Felder (`volumeMode`, `nodePort`, `caBundle`).
 - [ceph-csi 3.18 crasht auf x86-64-v2-VMs](ceph-csi-x86-64-v3.md) — Images ab v3.18

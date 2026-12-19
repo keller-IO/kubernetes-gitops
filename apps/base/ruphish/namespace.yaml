@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ruphish
+  labels:
+    app.kubernetes.io/name: ruphish
+    # Wie expense-tracker: App und CNPG-Pods erfuellen 'restricted'; offen ist
+    # nur, ob das fuer alle CNPG-Operator-Jobs (initdb/join) gilt. warn/audit
+    # melden Abweichungen, danach enforce auf restricted nachziehen.
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

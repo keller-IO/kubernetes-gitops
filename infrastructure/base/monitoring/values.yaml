@@ -29,6 +29,8 @@ kubeEtcd:
 vmsingle:
   spec:
     retentionPeriod: "30d"
+    extraArgs:
+      search.maxQueueDuration: 30s
     storage:
       accessModes: [ReadWriteOnce]
       resources:

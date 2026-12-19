@@ -1,0 +1,27 @@
+# Wurzla (family tree app) lives entirely on gitlab.jit-creatives.de -- source code, image AND
+# Kubernetes manifests. Same pattern as app-tonu.yaml: a single Application, just a pointer here.
+# Needs the repository secret wurzla-repo (deploy token with read_repository) in the
+# Argo CD SOPS secret, like tonu-repo.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-wurzla
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: apps
+  source:
+    repoURL: https://gitlab.jit-creatives.de/tommy/wurzla.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: wurzla
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

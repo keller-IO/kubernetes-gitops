@@ -58,7 +58,7 @@ spec:
         # Root filesystem is read-only, but ES writes config/elasticsearch.keystore
         # at startup: seed a writable emptyDir with the image's default config.
         - name: copy-config
-          image: docker.elastic.co/elasticsearch/elasticsearch:8.19.23 # renovate: image=docker.elastic.co/elasticsearch/elasticsearch
+          image: docker.elastic.co/elasticsearch/elasticsearch:8.19.25 # renovate: image=docker.elastic.co/elasticsearch/elasticsearch
           command: ["sh", "-c", "cp -r /usr/share/elasticsearch/config/. /config/"]
           resources:
             requests:
@@ -76,7 +76,7 @@ spec:
               mountPath: /config
       containers:
         - name: elasticsearch
-          image: docker.elastic.co/elasticsearch/elasticsearch:8.19.23 # renovate: image=docker.elastic.co/elasticsearch/elasticsearch
+          image: docker.elastic.co/elasticsearch/elasticsearch:8.19.25 # renovate: image=docker.elastic.co/elasticsearch/elasticsearch
           env:
             - name: cluster.name
               value: mastodon

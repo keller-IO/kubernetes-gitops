@@ -71,11 +71,14 @@ spec:
           # Fehlgeschlagener Archivierungsversuch ist juenger als der letzte Erfolg
           # und noch aktiv (Retry < 15 min). for 30m: Garage-Aussetzer von 1-10
           # Minuten (03., 08., 11.11.2026) feuern nicht.
+          # CNPG meldet -1, wenn es noch keinen Archivierungsfehler gab.
           expr: |
             cnpg_pg_stat_archiver_seconds_since_last_failure
               < cnpg_pg_stat_archiver_seconds_since_last_archival
             and
             cnpg_pg_stat_archiver_seconds_since_last_failure < 900
+            and
+            cnpg_pg_stat_archiver_seconds_since_last_failure >= 0
           for: 30m
           labels:
             severity: warning

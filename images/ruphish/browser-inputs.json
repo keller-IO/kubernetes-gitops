@@ -1,0 +1,6 @@
+{
+  "playwright_image": "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f",
+  "playwright": "1.64.1",
+  "lockfile": "assets/website-demo/package-lock.json",
+  "lock_sha256": "18328c4ad42872f69824743d43d9cd3a21f66997b21b3a9a5b02330a96801aea"
+}

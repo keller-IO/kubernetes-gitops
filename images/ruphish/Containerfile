@@ -1,0 +1,73 @@
+ARG NODE_IMAGE
+ARG RUST_IMAGE
+ARG RUNTIME_IMAGE
+FROM ${NODE_IMAGE} AS node
+FROM ${RUST_IMAGE} AS tools
+ENV CARGO_BUILD_JOBS=2 CARGO_TERM_COLOR=never
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl python3 pkg-config libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+ARG TRUNK_SHA256
+ARG DENY_SHA256
+ARG BINDGEN_SHA256
+RUN curl -fsSL https://github.com/trunk-rs/trunk/releases/download/v0.21.14/trunk-x86_64-unknown-linux-gnu.tar.gz -o /tmp/trunk.tar.gz \
+    && echo "$TRUNK_SHA256  /tmp/trunk.tar.gz" | sha256sum --check --strict \
+    && tar -xzf /tmp/trunk.tar.gz -C /usr/local/bin trunk \
+    && curl -fsSL https://github.com/EmbarkStudios/cargo-deny/releases/download/0.19.9/cargo-deny-0.19.9-x86_64-unknown-linux-musl.tar.gz -o /tmp/deny.tar.gz \
+    && echo "$DENY_SHA256  /tmp/deny.tar.gz" | sha256sum --check --strict \
+    && tar -xzf /tmp/deny.tar.gz -C /tmp \
+    && install -m 0755 /tmp/cargo-deny-0.19.9-x86_64-unknown-linux-musl/cargo-deny /usr/local/bin/cargo-deny \
+    && curl -fsSL https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.129/wasm-bindgen-0.2.129-x86_64-unknown-linux-musl.tar.gz -o /tmp/bindgen.tar.gz \
+    && echo "$BINDGEN_SHA256  /tmp/bindgen.tar.gz" | sha256sum --check --strict \
+    && tar -xzf /tmp/bindgen.tar.gz -C /tmp \
+    && install -m 0755 /tmp/wasm-bindgen-0.2.129-x86_64-unknown-linux-musl/wasm-bindgen /usr/local/bin/wasm-bindgen \
+    && install -m 0755 /tmp/wasm-bindgen-0.2.129-x86_64-unknown-linux-musl/wasm-bindgen-test-runner /usr/local/bin/wasm-bindgen-test-runner \
+    && rustup target add wasm32-unknown-unknown \
+    && trunk --version && cargo deny --version && wasm-bindgen --version
+COPY pilot-tools /pilot
+WORKDIR /src
+COPY . .
+RUN npm ci --ignore-scripts \
+    && npm ci --prefix crates/ruphish-ui/web \
+    && cargo fetch --locked
+FROM tools AS build
+RUN --network=none trunk build --release --locked --offline \
+    && node --test crates/ruphish-ui/web/tests/ui-interactions.artifact.mjs \
+    && rm -rf /src/target/wasm32-unknown-unknown \
+    && cargo test --release --workspace --exclude ruphish-ui --features ruphish/embedded-assets --locked --offline \
+    && cargo build -p ruphish --release --features embedded-assets --locked --offline \
+    && install -m 0755 /src/target/release/ruphish /tmp/ruphish-pilot-binary \
+    && rm -rf /src/target \
+    && mkdir -p /src/target/release \
+    && mv /tmp/ruphish-pilot-binary /src/target/release/ruphish
+
+FROM ${RUNTIME_IMAGE} AS runtime
+ARG CA_BUNDLE_VERSION
+ARG CURL_VERSION
+ARG LIBGCC_VERSION
+USER 0:0
+RUN apk add --no-cache ca-certificates-bundle=${CA_BUNDLE_VERSION} curl=${CURL_VERSION} libgcc=${LIBGCC_VERSION} \
+    && mkdir -p /var/lib/ruphish /etc/ruphish /usr/share/doc/ruphish \
+    && chmod 0700 /var/lib/ruphish \
+    && chown 10001:10001 /var/lib/ruphish \
+    && apk info -v > /usr/share/ruphish-os-packages.txt
+COPY --from=build /src/LICENSE /usr/share/doc/ruphish/LICENSE
+COPY --from=build /src/THIRD-PARTY-NOTICES.md /usr/share/doc/ruphish/THIRD-PARTY-NOTICES.md
+COPY --from=build /src/dist/admin/THIRD-PARTY-NOTICES.txt /usr/share/doc/ruphish/THIRD-PARTY-NOTICES.txt
+COPY --from=build --chmod=0755 /src/docker/healthcheck.sh /usr/local/bin/ruphish-healthcheck
+COPY --from=build --chmod=0755 /src/target/release/ruphish /opt/ruphish/ruphish
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.source="https://github.com/srothgan/ruphish" \
+      org.opencontainers.image.revision="${SOURCE_COMMIT}" \
+      org.opencontainers.image.version="0.1.0-pilot-9a7862819653" \
+      org.opencontainers.image.licenses="MIT"
+USER 10001:10001
+WORKDIR /opt/ruphish
+ENV XDG_CONFIG_HOME=/etc XDG_DATA_HOME=/var/lib XDG_STATE_HOME=/var/lib
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["/opt/ruphish/ruphish"]
+CMD ["--config", "/etc/ruphish/config.json", "--disable-mailer"]

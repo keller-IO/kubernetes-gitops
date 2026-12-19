@@ -9,7 +9,7 @@ resources:
 
 images:
   - name: registry.jit-creatives.de/jit/jitmgmt
-    newTag: 24fd5a39
+    newTag: cbf752d1
 
 configMapGenerator:
   - name: jitmgmt-config

@@ -28,8 +28,8 @@ set -euo pipefail
 
 restore_dir="${RESTORE_DIR:-/srv/restore}"
 # Muss die Version des Exports sein, also die von apps/base/paperless-ngx/values.yaml.
-# Muss die Version sein, mit der exportiert wurde (seit 13.11.2026: 3.4.2).
-paperless_image="${PAPERLESS_IMAGE:-ghcr.io/paperless-ngx/paperless-ngx:3.4.2}"
+# Muss die Version sein, mit der exportiert wurde (seit 05.12.2026: 3.5.1).
+paperless_image="${PAPERLESS_IMAGE:-ghcr.io/paperless-ngx/paperless-ngx:3.5.1}"
 pg_image="${PG_IMAGE:-postgres:17}"
 valkey_image="${VALKEY_IMAGE:-valkey/valkey:9.2-alpine}"
 net=paperless-restore
