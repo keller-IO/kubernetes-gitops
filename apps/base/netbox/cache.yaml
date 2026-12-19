@@ -31,7 +31,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: valkey
-          image: valkey/valkey:9.2-alpine # renovate: image=valkey/valkey
+          image: valkey/valkey:9.2.2-alpine # renovate: image=valkey/valkey
           args: ["--appendonly", "yes", "--requirepass", "$(VALKEY_PASSWORD)"]
           env:
             - name: VALKEY_PASSWORD
