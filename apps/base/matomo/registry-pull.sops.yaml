@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: gitlab-registry
+    namespace: matomo
+type: kubernetes.io/dockerconfigjson
+data:
+    .dockerconfigjson: ENC[AES256_GCM,data:08hyXs2LAS4X5audkElwB+/SuFRfFMiGQ257nqRGsJgzoaPGTJN8OqfEEQiS6gEncVhm6Gu0Ie2hTK6I7RCak5xh7K7X9/sbT8/+UGhsoe40s9+Spjbf8vTK6/aJIAF1Xg12CXOEGFpvbq25ttGkH3xz/m5I81oT98hsj0JssdmigUn787dYEikpcFtFRDVQqIBXKhh4SaTp7O3IqphPq608a7F99oFN634ffZvr3G5Z7ToaPf5D0YQc3hmUB8oNcgD4DZSxM5dG+Ls6E5W2qh4AHtdMYki8S9BVlQwrQ+TINGlYJvEJBQovYEeky9uXrxog2foNSO+qaOf1CLvOoTW5NgE=,iv:puaL3UsWu499A5FkpPzTjwt4U+DZUEvchIlW6Kh9aT8=,tag:0luFhZteuFlGUeyJhzuilA==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBCZWJUcUt3djFGQUxpN0ZQ
+            ZXFGRnNSbllQRTlES0x6OUV1ekZhTk81eXpzClUwYnZ4MG9QeVBqM3dYaXFNazVp
+            cVZwS3Q2VGF1YW1Oa05tRlFvVGRRSmsKLS0tIEU3U0NjTDB5ck10WWN6WHg3eThS
+            VWsxeE9jelloVTczV1JRcnVRMzVBUVEKHnsDCgFQmrVbf7/IR10Im1gOPxCjrrXI
+            xgmStmJqeesDLBGzzsCN2rP/39297VTKtnLTF4nY0mNx68h5wewMmA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age17x04ga87qyu9lzcuja9k83z90veew9cez7jusul4y5xyr09xaejs9rq755
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB0UUp1NlJZVzRKOUZEcFdr
+            S1c1dHlTc1RJRmNxRlU3L0FNL0I3ZTF0Q2tvCjZBb1p3a2tJeVJ6dytMTmpkZ1Jn
+            VjlwYmxVUTVaVVdkcVBpWGJpSkJtblUKLS0tIE85L2VTa2w2SE8xS0l0Z3pvS2xB
+            L1JhdjMwaTN5NytoVk92anRyZ25Vd1UKw+/ltifxstDLs/htzl9Pb7IrEGki/W8M
+            QRaynUosVerm4dxoxmsCDfF/o6vtQZsRGdK29JpDv3cItNRCfG8FMw==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1hjq0mgzc2npw9lhtwr49qqrfvkxzc2ss8qu7e06fk5n84qm7xs7qrgxfxa
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-19T10:03:40Z"
+    mac: ENC[AES256_GCM,data:iVyResZcofXgfTwpzwsiQ3btK2qpdidkE1oQBczqdL3nSHv6lWIjmPeg1f8BAMXkcpEtpd4RUSoZvqLD6Y+X3IaECJhyE5hIYNqCS7vKAOK+awNemutVw40pqn2J74K0+t1b9MG+57Ac9ospZ/EcMIlbUqtdMNk+w7933seXyKk=,iv:ZmJczM04rwIZ4t5fVSDoKTCzdDuJkv1LrNrsrf8PXRI=,tag:D/UxAEXWFrjltZfL97NRRQ==,type:str]
+    version: 3.13.3
