@@ -25,7 +25,7 @@ klon_dir="${KLON_DIR:-/srv/mastodon-klon}"
 mastodon_image="${MASTODON_IMAGE:-ghcr.io/mastodon/mastodon:v4.7.3}"
 # Wie apps/base/mastodon/database.yaml und cache.yaml; die Postgres-Major muss
 # zum Backup passen (wird geprueft).
-pg_image="${PG_IMAGE:-ghcr.io/cloudnative-pg/postgresql:16.15-202610190958-system-bookworm@sha256:34be1a40793eb0f1452200cb52facebdc6c4a2fb8ca040688788eda07b7529a0}"
+pg_image="${PG_IMAGE:-ghcr.io/cloudnative-pg/postgresql:16.16-202612140810-system-bookworm@sha256:dd8bfe388482515e05c868a93f6915fedb553fde20c86e736ab2833666c9f3a2}"
 valkey_image="${VALKEY_IMAGE:-valkey/valkey:9.2-alpine}"
 # u22 hat 4 Kerne und traegt PBS und Garage; ungebremst stieg die Last beim
 # Entpacken auf 16 (docs/learnings/restore-klon-ueber-vpn.md).
