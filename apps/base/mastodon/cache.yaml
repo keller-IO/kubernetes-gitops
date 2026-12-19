@@ -35,7 +35,7 @@ spec:
         fsGroup: 999
       containers:
         - name: valkey
-          image: valkey/valkey:9.2-alpine # renovate: image=valkey/valkey
+          image: valkey/valkey:9.2.2-alpine # renovate: image=valkey/valkey
           # $(REDISCLI_AUTH) is expanded from the env var below; valkey-cli also
           # reads REDISCLI_AUTH automatically, so the readiness probe stays authed.
           # appendonlydir/ on the PVC exists since 2026-10-19, so a restart loads
