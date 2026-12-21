@@ -187,6 +187,19 @@ Schnellstart-Checkliste (Reihenfolge):
   Kampagnen- oder SMTP-Freigabe.
   [Belege und Grenzen](runbooks/ruphish-cluster-acceptance.md#fortsetzung-21122026-funktionstest-und-storage-kontrollmessung).
 
+- 21.12.2026, Veröffentlichung und Rollout-Freigabe: Der Nutzer hat für
+  `ruphish-prod-abnahme` Veröffentlichung, PR, GitOps-Rollout nach grüner
+  CI/Review sowie den kontrollierten CNPG-Switchover mit Datenerhalt- und
+  Recovery-Prüfung und den lesenden Hubble-Nachweis freigegeben — kein
+  SMTP, keine echten Empfänger, keine öffentliche Landingpage. Das geprüfte
+  OCI-Archiv wurde unter neuem Tag
+  `git-9a7862819653-phase-60f0f8b61715` mit `--preserve-digests`
+  veröffentlicht; Registry-Digest und Tag-Auflösung entsprechen dem lokalen
+  Manifestdigest, alter Tag unverändert, nicht signiert, temporäre
+  Registry-Auth entfernt. Deployment-Pin im PR auf den neuen Digest.
+  **Merge ist der Rollout** (Recreate, kurze interne Unterbrechung).
+  Readiness-Ursache, Switchover- und Hubble-Abnahme bleiben danach offen.
+
 ## 1. Bootstrap & Talos
 
 **Autoupdate (18.10.2026):** SUC und zielnode-bezogenes Prepare sind implementiert,

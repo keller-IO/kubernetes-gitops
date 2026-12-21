@@ -626,6 +626,33 @@ Fehlschlag und diese Grenze ausdrücklich fest.
 
 Zusätzlicher unabhängiger Review bestätigte Runtime-Pinning, Paketdelta,
 Image-/Archiv-/Sourceidentität und beide erfolgreichen Piloten ohne Funde.
-**Noch keine Veröffentlichung, kein Deployment-Pin und kein Rollout.**
-Readiness-Ursache, Switchover, Hubble und endgültige Produktions-/
-Kampagnen-/SMTP-Freigaben bleiben davon getrennt offen.
+
+### Veröffentlichung und Rollout-Freigabe 21.12.2026
+
+Der Nutzer hat für `ruphish-prod-abnahme` Veröffentlichung, PR, GitOps-
+Rollout nach grüner CI/Review, den kontrollierten CNPG-Switchover
+`ruphish-pg-1 → ruphish-pg-2` mit Datenerhalt-/Recovery-Prüfung sowie den
+lesenden Hubble-Nachweis freigegeben — **kein SMTP, keine echten
+Empfänger, keine öffentliche Landingpage**. Kein pauschaler
+Produktions-PASS.
+
+Das unveränderte geprüfte OCI-Archiv (SHA256
+`495395d929ffded7673830b4b58be5b3c908e321c22baa4073915af28f3dc719`) wurde
+um 14:02:32–14:02:41Z mit `--preserve-digests` unter neuem, vorher als
+nicht vorhanden geprüftem Tag veröffentlicht:
+
+`registry.jit-creatives.de/jit/container-rebuilds/ruphish:git-9a7862819653-phase-60f0f8b61715@sha256:6f436987c8f0cafb5c79b1b2fe4fe50fd3cd350240cc41f46f81e545b6dbf78d`
+
+Der alte Tag `git-9a7862819653-diag-0d4d640ec7af` wurde nicht
+überschrieben. Registry-Digest über das Tag und Digest-Pull über den
+erwarteten Digest entsprechen dem lokal geprüften OCI-Manifestdigest;
+Config = Image-ID `60f0f8b6…`. Nicht signiert. Temporäre Registry-Authdatei
+entfernt. Secret-freier Veröffentlichungsreport:
+`~/ruphish-evidence/20261221T140232857974907Z-registry-publication-phase/report.json`.
+
+Der PR ändert ausschließlich den Deployment-Image-Pin (Tag + Digest) und
+die Dokumentation. Bootstrap-Secret, Probes, Mailer-Deaktivierung,
+Network-Policy und CNPG-Definition bleiben unverändert. **Merge ist der
+Rollout** (Recreate-Strategie, kurze interne Unterbrechung). Danach folgen
+Post-Rollout-Prüfung, geplanter Switchover und Hubble-Nachweis als eigene
+Abnahmeschritte.

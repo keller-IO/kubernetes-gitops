@@ -113,10 +113,14 @@
   `nix develop --command just ruphish-pilot <neues-pilotverzeichnis> <artifact.json> <browser-tools.json>`.
   Je alle Pflichtfälle/Browser-Schritte, CSV-Korrelation und vollständiges eigenes Cleanup verlangen.
 - [x] Artefakt/Quellabweichungen und Gate-Belege unabhängig reviewen.
-- [ ] Erst dann freigegebene Veröffentlichung unter neuem Tag, Digestvergleich,
+- [x] Erst dann freigegebene Veröffentlichung unter neuem Tag, Digestvergleich,
   Deployment-Digest aktualisieren. Nicht veröffentlichen/rollen, falls Scope oder Freigabe unklar.
-- [ ] Gerenderten Image-/Ressourcen-/Security-Vertrag ohne Secret-Ausgabe prüfen;
+  Getan 21.12.: Tag `git-9a7862819653-phase-60f0f8b61715`, Digest
+  `6f436987…` über Tag und Digest-Pull verifiziert; Pin aktualisiert.
+- [x] Gerenderten Image-/Ressourcen-/Security-Vertrag ohne Secret-Ausgabe prüfen;
   keine direkte Ausgabe eines produktiv entschlüsselnden `scripts/render.sh`.
+  Getan 21.12.: Ruphish-Overlay mit synthetischen SOPS-Payloads gerendert:
+  13 Ressourcen, nur neuer Digest, alter Digest abwesend.
 - [ ] `nix develop --command just validate`, finales Whole-Branch-Review, PR erstellen.
 - [ ] Ergebnis mit belegten Gates und verbleibenden Live-Risiken melden.
   Kein Merge ohne geltende Freigabe; kein Readiness-/Produktions-PASS aus dem Diagnose-Image ableiten.
@@ -157,5 +161,15 @@ fehlgeschlagen und nicht mitgezählt; #3 danach seriell bestanden.
 
 Artefakt-/Runtime-/Pilotreview ohne Funde. OCI-Digest
 `sha256:6f436987c8f0cafb5c79b1b2fe4fe50fd3cd350240cc41f46f81e545b6dbf78d`.
-Keine Veröffentlichung und kein Deployment-Pin bisher. Die offenen
-Veröffentlichungs-/GitOps-Gates sind keine Produktionsfreigabe.
+
+Release-Schritt 21.12.: Mit ausdrücklicher Freigabe (Veröffentlichung, PR,
+GitOps-Rollout nach grüner CI/Review, kontrollierter Switchover mit
+Datenerhalt-/Recovery-Prüfung, lesender Hubble-Nachweis; kein SMTP, keine
+echten Empfänger) unter neuem Tag
+`git-9a7862819653-phase-60f0f8b61715` veröffentlicht (Tag-Preflight abwesend,
+`--preserve-digests`); Digest über Tag und Digest-Pull verifiziert.
+Deployment-Pin auf Tag + Digest aktualisiert; gerendertes Overlay:
+13 Ressourcen, nur neuer Digest. **Merge ist der Rollout** (Recreate, kurze
+interne Unterbrechung). Post-Rollout-Prüfung, Switchover und Hubble-Nachweis
+bleiben separate Abnahmeschritte; dies ist keine pauschale
+Produktionsfreigabe.
