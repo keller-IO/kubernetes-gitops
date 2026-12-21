@@ -1,0 +1,128 @@
+# RuPhish Storage Phases Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Bei fehlgeschlagenen Readiness-Probes Pool-Akquise und SQL-Ausführung im realen PostgreSQL-App-Pool unterscheiden.
+
+**Architecture:** Ein pro Probe erzeugter Diagnosezustand bleibt nach Timeout/Abbruch auslesbar. Der PostgreSQL-Adapter markiert Akquise und SQL; Service/HTTP geben ausschließlich feste Phasen, monotone Zeiten und Pool-Zahlen in bestehenden Fehler-Logs aus.
+
+**Tech Stack:** Rust, async-trait, Tokio, SQLx, tracing; bestehender SHA256-gepinnter Sourcepatch-/Podman-/PostgreSQL-Browser-Pilot.
+
+**Spec:** [Freigegebenes Kurzdesign](../specs/2026-12-21-ruphish-storage-phases-design.md).
+
+## Global Constraints
+
+- Incident `ruphish-prod-abnahme`; Source `9a78628196533f7e09301a16f8133f4e9b73b3ca`.
+- Timeout bleibt **eine Sekunde einschließlich Pool-Akquise**.
+- Keine neuen Dependencies, Lockfile-Updates, Advisory-Ausnahmen oder aktiven Readiness-Poller.
+- Keine Credentials, DSNs, SQL-Fehlertexte, Querytexte oder Empfängerdaten in Logs.
+- Kein vollständiger lokaler Build bei 3,8 GiB freiem Speicher; Buildhost zunächst nicht erreichbar.
+- Bestehende Belege/Tags/Secrets nicht überschreiben; ArgoCD-Rollout erst nach grünen Gates und Freigabe.
+
+## Review Focus
+
+- Abbruch während Pool-Akquise oder SQL: Diagnosezustand auslesbar, Permit anschließend wieder frei.
+- Fakes oder andere Provider ohne Phasendiagnose: Grundcodes und HTTP-Vertrag bleiben kompatibel.
+- Shutdown während I/O: kein später Erfolg darf Drain rückgängig machen.
+- Dynamische Storagefehler: keinerlei sensitive Texte oder zusätzliche Log-Felder.
+- Pool-Momentaufnahme: keine Behauptung, sie beweise die Ursache oder tatsächliche Permit-Verfügbarkeit.
+
+## Vorbereitung / Baseline
+
+- [x] Isolierten Worktree von aktuellem `origin/main` anlegen; `agents-setup` ausführen.
+- [x] Alt-Worktree samt uncommittierten Nutzeränderungen unverändert lassen.
+- [x] Relevante Regeln, Sourcepatch-Provenienz und bestehende Readiness-Diagnose lesen.
+- [x] Baseline: `nix develop --command env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s images/ruphish -p 'test_*.py'`: **47/47 PASS**.
+- [x] Build-Preflight: lokal 3,8 GiB frei; SSH zu `hcf.zeuthen.desy.de` mit Timeout fehlgeschlagen.
+- [ ] Planprüfung und Ausführungsmodus durch Ingo bestätigen lassen.
+
+### Task 1: Phasendiagnose und Provenienz
+
+**Files:**
+- Create: `images/ruphish/patches/0007-storage-phase-diagnostics.patch`.
+- Modify: `images/ruphish/inputs.json`, `images/ruphish/patches/README.md`.
+- Modify: `images/ruphish/test_source_patches.py`, `images/ruphish/test_check_reports.py`.
+- Im reproduzierten, separaten Sourcecheckout: `crates/ruphish-application/src/health.rs`,
+  `crates/ruphish-adapters/src/database/health.rs`, `crates/ruphish-http/src/health.rs`.
+- Modify: `docs/PRODUCTION-READINESS.md`, `docs/runbooks/ruphish-cluster-acceptance.md`.
+
+**Interfaces:**
+- Consumes: `Storage::check(&self) -> Result<(), Error>`, `Service::probe() -> ReadinessReport`.
+- Produces: `StoragePhase::{Unclassified, PoolAcquire, SqlQuery}`;
+  `PoolSnapshot { size: u32, idle: usize }`.
+- `StorageDiagnostics::new()`, `begin_pool_acquire()`, `begin_sql_query()`,
+  `snapshot() -> StorageTimings`; interne atomare Zustandsdaten und Tokio-`Instant`.
+- `StorageTimings { phase: StoragePhase, acquire_elapsed: Option<Duration>,
+  sql_elapsed: Option<Duration> }`.
+- Additive Storage-Methoden:
+  `async check_with_diagnostics(&self, diagnostics: &StorageDiagnostics) -> Result<(), Error>`
+  mit kompatiblem Default über `check()`;
+  `pool_snapshot(&self) -> Option<PoolSnapshot>` mit Default `None`.
+- `ReadinessReport` ergänzt `storage: StorageTimings` und `pool: Option<PoolSnapshot>`.
+- Neue erlaubte Log-Felder: `storage_phase`, `acquire_ms`, `sql_ms`,
+  `pool_size`, `pool_idle`; nur feste Kategorien/Zahlen bzw. fehlende optionale Werte.
+
+- [ ] Im exakten gepatchten Source neue kontrollierte Tokio-Tests zuerst ergänzen:
+  `probe_reports_pool_acquire_timeout` (1 s, Phase PoolAcquire, keine SQL-Dauer),
+  `probe_reports_sql_timeout` (Akquise 200 ms, SQL 800 ms, Gesamtdeadline 1 s),
+  `probe_phase_state_is_local_and_permit_released` (Abbruch, nächste Probe unabhängig),
+  `probe_optional_diagnostics_preserve_other_storage` (unveränderte Fakes/Provider).
+- [ ] RED ausführen und fehlende Phasendiagnose als tatsächlichen Testfehler festhalten:
+  `cargo test -p ruphish-http health --locked`.
+  Source ausschließlich in eigener Arbeitskopie bearbeiten, nicht im bisherigen Evidenzcheckout.
+- [ ] Diagnosezustand/Defaults ergänzen; PostgreSQL erst denselben Pool akquirieren,
+  dann dieselbe Query über diese Verbindung ausführen. Kein zusätzlicher Poller,
+  kein zusätzlicher Pool und keine zusätzliche Query. Abbruchpfade nicht verschlucken.
+- [ ] HTTP-Fehlerlogs erweitern; `failure_log_excludes_storage_text` um genaue Feld-Allowlist,
+  Provider-Fallback und Ausschluss dynamischer Error-Texte erweitern. Bestehende
+  Deadline-/Overlap-/Drain-/HTTP-Vertragstests unverändert oder streng additiv behalten.
+- [ ] GREEN: gezielte Tests plus Adapter-Health-Tests ausführen:
+  `cargo test -p ruphish-http health --locked`;
+  `cargo test -p ruphish-adapters health --locked`.
+  Ignorierte PostgreSQL-Tests nicht als bestanden zählen; realer Provider zusätzlich im Pilot.
+- [ ] Neuen Patch nach 0006 erzeugen, SHA256 pinnen und echten Patch-Replay prüfen.
+  Scope-Test auf die drei Health-Quelldateien begrenzen; Lockfiles/Dependencies dürfen nicht ändern.
+- [ ] `test_previous_build_without_storage_phase_diagnostics_cannot_pass_source_gate`
+  zuerst RED, dann mit gepinntem Patch GREEN: Belege des bisherigen Images dürfen nicht passieren.
+- [ ] Ruphish-Python-Baseline erneut ausführen; unabhängigen Patch-/Semantikreview einholen.
+- [ ] Readiness und Runbook um tatsächliche 21.12.-Belege und ausdrücklich offene Ursache ergänzen.
+  Keine privaten Werte, neuen Diagnosepasswörter oder bisherigen Klartext-Render übernehmen.
+- [ ] Task committen: `feat(ruphish): classify storage probe phases without changing deadline`.
+
+### Task 2: Vollständige Artefakt-Gates und PR
+
+**Files:**
+- Modify erst nach bestandenen Gates: `apps/base/ruphish/deployment.yaml`,
+  Readiness/Runbook sowie dieser Plan.
+- Persistente Build-/Pilotberichte unter `~/ruphish-evidence/`, nicht im Repository oder tmpfs.
+
+**Interfaces:**
+- Consumes: gehashter Patch 0007, aktuelles `artifact.json` mit exakter Patchprovenienz.
+- Produces: vollständig geprüftes neues OCI-Artefakt, zwei Pilotberichte,
+  neues unveränderliches Registry-Tag/Digest und reviewbarer PR.
+
+- [ ] Buildhost-Erreichbarkeit, persistenten freien Platz (mindestens 20 GiB),
+  rootless Podman und Ressourcengrenzen vor Buildstart bestätigen.
+  Ohne geeigneten Host/Platz Build und Digeständerung blockiert lassen.
+- [ ] Bestehenden Sourcebuild starten:
+  `nix develop --command just ruphish-build <neues-persistentes-buildverzeichnis>`.
+  Cargo/npm-/Runtime-Gates und vollständige Rust-/UI-Tests müssen bestehen.
+  Neue Advisory- oder Yank-Blocker melden; keine ungefragten Dependency-Updates.
+- [ ] Browserwerkzeug-Provenienz prüfen; zwei getrennte vollständige Piloten:
+  `nix develop --command just ruphish-pilot <neues-pilotverzeichnis> <artifact.json> <browser-tools.json>`.
+  Je alle Pflichtfälle/Browser-Schritte, CSV-Korrelation und vollständiges eigenes Cleanup verlangen.
+- [ ] Artefakt/Quellabweichungen und Gate-Belege unabhängig reviewen.
+- [ ] Erst dann freigegebene Veröffentlichung unter neuem Tag, Digestvergleich,
+  Deployment-Digest aktualisieren. Nicht veröffentlichen/rollen, falls Scope oder Freigabe unklar.
+- [ ] Gerenderten Image-/Ressourcen-/Security-Vertrag ohne Secret-Ausgabe prüfen;
+  keine direkte Ausgabe eines produktiv entschlüsselnden `scripts/render.sh`.
+- [ ] `nix develop --command just validate`, finales Whole-Branch-Review, PR erstellen.
+- [ ] Ergebnis mit belegten Gates und verbleibenden Live-Risiken melden.
+  Kein Merge ohne geltende Freigabe; kein Readiness-/Produktions-PASS aus dem Diagnose-Image ableiten.
+
+## Plan-Selbstprüfung
+
+Spec-Abdeckung, Phasen-/Typnamen, Review-Fokus und Gate-Reihenfolge geprüft.
+Alle fünf Review-Fokus-Punkte sind in Task 1 durch Tests oder explizite
+Begrenzung der Pool-Momentaufnahme berücksichtigt. Task 2 ist ohne geeigneten
+Buildhost blockiert. Ein späterer Ursachenfix ist nicht Teil dieses Diagnoseplans.
