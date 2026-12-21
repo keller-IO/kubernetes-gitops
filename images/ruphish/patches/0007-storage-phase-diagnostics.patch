@@ -1,0 +1,514 @@
+diff --git a/crates/ruphish-adapters/src/database/health.rs b/crates/ruphish-adapters/src/database/health.rs
+index 7f36edf..909c0b2 100644
+--- a/crates/ruphish-adapters/src/database/health.rs
++++ b/crates/ruphish-adapters/src/database/health.rs
+@@ -1,6 +1,12 @@
+ //! Read-only provider probes using the same pools as application operations.
+
+-use ruphish_application::{health::Storage, storage::Error};
++use ruphish_application::{
++    health::{PoolSnapshot, Storage, StorageDiagnostics},
++    storage::Error,
++};
++
++// Only read the singleton's identifier, never its configuration values.
++const SCHEMA_QUERY: &str = "SELECT id FROM ruphish_settings WHERE id = 1";
+
+ pub(super) enum Probe {
+     Sqlite(sqlx::SqlitePool),
+@@ -12,35 +18,61 @@ pub(super) enum Probe {
+ impl Storage for Probe {
+     async fn check(&self) -> Result<(), Error> {
+         // A constant SELECT would not establish access to the application schema.
+-        // Only read the singleton's identifier; never load its configuration values.
+-        let query = "SELECT id FROM ruphish_settings WHERE id = 1";
+         let found = match self {
+-            Self::Sqlite(pool) => sqlx::query(query)
++            Self::Sqlite(pool) => sqlx::query(SCHEMA_QUERY)
+                 .fetch_optional(pool)
+                 .await
+                 .map(|r| r.is_some()),
+-            Self::MySql(pool) => sqlx::query(query)
++            Self::MySql(pool) => sqlx::query(SCHEMA_QUERY)
+                 .fetch_optional(pool)
+                 .await
+                 .map(|r| r.is_some()),
+-            Self::Postgres(pool) => sqlx::query(query)
++            Self::Postgres(pool) => sqlx::query(SCHEMA_QUERY)
+                 .fetch_optional(pool)
+                 .await
+                 .map(|r| r.is_some()),
+         };
+-        match found {
+-            Ok(true) => Ok(()),
+-            Ok(false) => Err(Error::UnsupportedSchema),
+-            Err(_) => Err(Error::Unavailable),
++        schema_result(found)
++    }
++
++    async fn check_with_diagnostics(&self, diagnostics: &StorageDiagnostics) -> Result<(), Error> {
++        let Self::Postgres(pool) = self else {
++            return self.check().await;
++        };
++        diagnostics.begin_pool_acquire();
++        let mut connection = pool.acquire().await.map_err(|_| Error::Unavailable)?;
++        diagnostics.begin_sql_query();
++        let found = sqlx::query(SCHEMA_QUERY)
++            .fetch_optional(&mut *connection)
++            .await
++            .map(|row| row.is_some());
++        schema_result(found)
++    }
++
++    fn pool_snapshot(&self) -> Option<PoolSnapshot> {
++        match self {
++            Self::Postgres(pool) => Some(PoolSnapshot {
++                size: pool.size(),
++                idle: pool.num_idle(),
++            }),
++            _ => None,
+         }
+     }
+ }
+
++fn schema_result(found: Result<bool, sqlx::Error>) -> Result<(), Error> {
++    match found {
++        Ok(true) => Ok(()),
++        Ok(false) => Err(Error::UnsupportedSchema),
++        Err(_) => Err(Error::Unavailable),
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     #![allow(clippy::unwrap_used, reason = "Isolated pool fixture and assertions")]
+     use super::*;
+-    use ruphish_application::health::Service;
++    use ruphish_application::health::{PoolSnapshot, Service, StorageDiagnostics, StoragePhase};
+     use std::sync::Arc;
+
+     #[tokio::test]
+@@ -65,4 +97,26 @@ mod tests {
+         assert!(!service.ready().await);
+         pool.close().await;
+     }
++
++    #[tokio::test]
++    async fn health_closed_postgres_pool_reports_acquire_error_without_sql() {
++        let pool = sqlx::postgres::PgPoolOptions::new()
++            .connect_lazy("postgres://unused/unused")
++            .unwrap();
++        pool.close().await;
++        let probe = Probe::Postgres(pool);
++        let diagnostics = StorageDiagnostics::new();
++        assert!(matches!(
++            probe.check_with_diagnostics(&diagnostics).await,
++            Err(Error::Unavailable)
++        ));
++        let report = diagnostics.snapshot();
++        assert_eq!(report.phase, StoragePhase::PoolAcquire);
++        assert!(report.acquire_elapsed.is_some());
++        assert_eq!(report.sql_elapsed, None);
++        assert_eq!(
++            probe.pool_snapshot(),
++            Some(PoolSnapshot { size: 0, idle: 0 })
++        );
++    }
+ }
+diff --git a/crates/ruphish-application/src/health.rs b/crates/ruphish-application/src/health.rs
+index 1def458..e5ba8b5 100644
+--- a/crates/ruphish-application/src/health.rs
++++ b/crates/ruphish-application/src/health.rs
+@@ -2,7 +2,7 @@
+
+ use std::sync::{
+     Arc,
+-    atomic::{AtomicU8, Ordering},
++    atomic::{AtomicU8, AtomicU64, Ordering},
+ };
+ use std::time::Duration;
+ use tokio::sync::Semaphore;
+@@ -13,6 +13,19 @@ use tokio::time::Instant;
+ pub trait Storage: Send + Sync {
+     /// Check the application schema without reading credentials or participant data.
+     async fn check(&self) -> Result<(), crate::storage::Error>;
++
++    /// Run the same check, with optional provider-owned phase markers.
++    async fn check_with_diagnostics(
++        &self,
++        _diagnostics: &StorageDiagnostics,
++    ) -> Result<(), crate::storage::Error> {
++        self.check().await
++    }
++
++    /// Point-in-time pool counters, not a guarantee of available permits.
++    fn pool_snapshot(&self) -> Option<PoolSnapshot> {
++        None
++    }
+ }
+
+ const STARTING: u8 = 0;
+@@ -20,6 +33,114 @@ const SERVING: u8 = 1;
+ const DRAINING: u8 = 2;
+ const CHECK_TIMEOUT: Duration = Duration::from_secs(1);
+
++/// Fixed storage stages; never includes queries, errors, or connection details.
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++#[repr(u8)]
++pub enum StoragePhase {
++    /// This provider did not report a storage stage.
++    Unclassified = 0,
++    /// Waiting for the existing pool, including ping and connection setup.
++    PoolAcquire = 1,
++    /// Executing the existing schema query on the acquired connection.
++    SqlQuery = 2,
++}
++
++impl StoragePhase {
++    /// Static, bounded log classification.
++    pub fn as_str(self) -> &'static str {
++        match self {
++            Self::Unclassified => "unclassified",
++            Self::PoolAcquire => "pool_acquire",
++            Self::SqlQuery => "sql_query",
++        }
++    }
++}
++
++/// Numeric pool state sampled without database I/O.
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub struct PoolSnapshot {
++    /// Number of established connections at the sample instant.
++    pub size: u32,
++    /// Idle connections at the sample instant, not checked-out permits.
++    pub idle: usize,
++}
++
++/// Monotonic storage durations sampled at completion or cancellation.
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub struct StorageTimings {
++    /// Last stage entered before the sample.
++    pub phase: StoragePhase,
++    /// Time spent acquiring the pool connection, when classified.
++    pub acquire_elapsed: Option<Duration>,
++    /// Time since acquisition completed, when SQL was entered.
++    pub sql_elapsed: Option<Duration>,
++}
++
++/// One probe owns its progress, which survives cancellation of its I/O future.
++pub struct StorageDiagnostics {
++    started: Instant,
++    phase: AtomicU8,
++    sql_started_ns: AtomicU64,
++}
++
++impl Default for StorageDiagnostics {
++    fn default() -> Self {
++        Self::new()
++    }
++}
++
++impl StorageDiagnostics {
++    /// Create independent, initially unclassified probe progress.
++    pub fn new() -> Self {
++        Self {
++            started: Instant::now(),
++            phase: AtomicU8::new(StoragePhase::Unclassified as u8),
++            sql_started_ns: AtomicU64::new(0),
++        }
++    }
++
++    /// Mark acquisition before awaiting the existing pool.
++    pub fn begin_pool_acquire(&self) {
++        self.phase
++            .store(StoragePhase::PoolAcquire as u8, Ordering::SeqCst);
++    }
++
++    /// Mark successful acquisition immediately before executing the query.
++    pub fn begin_sql_query(&self) {
++        let nanos = u64::try_from(self.started.elapsed().as_nanos()).unwrap_or(u64::MAX);
++        self.sql_started_ns.store(nanos, Ordering::SeqCst);
++        self.phase
++            .store(StoragePhase::SqlQuery as u8, Ordering::SeqCst);
++    }
++
++    /// Read bounded metadata after the checked future completed or was dropped.
++    pub fn snapshot(&self) -> StorageTimings {
++        let phase = self.phase.load(Ordering::SeqCst);
++        let elapsed = self.started.elapsed();
++        match phase {
++            value if value == StoragePhase::PoolAcquire as u8 => StorageTimings {
++                phase: StoragePhase::PoolAcquire,
++                acquire_elapsed: Some(elapsed),
++                sql_elapsed: None,
++            },
++            value if value == StoragePhase::SqlQuery as u8 => {
++                let acquire_elapsed =
++                    Duration::from_nanos(self.sql_started_ns.load(Ordering::SeqCst));
++                StorageTimings {
++                    phase: StoragePhase::SqlQuery,
++                    acquire_elapsed: Some(acquire_elapsed),
++                    sql_elapsed: Some(elapsed.saturating_sub(acquire_elapsed)),
++                }
++            }
++            _ => StorageTimings {
++                phase: StoragePhase::Unclassified,
++                acquire_elapsed: None,
++                sql_elapsed: None,
++            },
++        }
++    }
++}
++
+ /// Bounded readiness outcome; never contains storage errors or application data.
+ #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+ pub enum ReadinessReason {
+@@ -43,6 +164,10 @@ pub struct ReadinessReport {
+     pub reason: ReadinessReason,
+     /// Time spent in this probe, including storage capacity acquisition.
+     pub elapsed: Duration,
++    /// Optional provider phase and its monotonic timings.
++    pub storage: StorageTimings,
++    /// Numeric pool snapshot, independent of permit ownership.
++    pub pool: Option<PoolSnapshot>,
+ }
+
+ /// One readiness owner shared by the supervisor and all enabled listeners.
+@@ -89,9 +214,12 @@ impl Service {
+     /// Classify the existing fail-closed check without changing its deadline or capacity.
+     pub async fn probe(&self) -> ReadinessReport {
+         let started = Instant::now();
++        let diagnostics = StorageDiagnostics::new();
+         let report = |reason| ReadinessReport {
+             reason,
+             elapsed: started.elapsed(),
++            storage: diagnostics.snapshot(),
++            pool: self.0.storage.pool_snapshot(),
+         };
+         match self.0.lifecycle.load(Ordering::SeqCst) {
+             SERVING => {}
+@@ -101,7 +229,12 @@ impl Service {
+         let Ok(_permit) = self.0.capacity.try_acquire() else {
+             return report(ReadinessReason::Overlap);
+         };
+-        let reason = match tokio::time::timeout(CHECK_TIMEOUT, self.0.storage.check()).await {
++        let reason = match tokio::time::timeout(
++            CHECK_TIMEOUT,
++            self.0.storage.check_with_diagnostics(&diagnostics),
++        )
++        .await
++        {
+             Ok(Ok(())) if self.0.lifecycle.load(Ordering::SeqCst) == SERVING => {
+                 ReadinessReason::Ready
+             }
+diff --git a/crates/ruphish-http/src/health.rs b/crates/ruphish-http/src/health.rs
+index 7bc057f..4b55c3b 100644
+--- a/crates/ruphish-http/src/health.rs
++++ b/crates/ruphish-http/src/health.rs
+@@ -41,6 +41,17 @@ async fn ready(State(service): State<Service>) -> Response {
+     tracing::warn!(
+         reason,
+         elapsed_ms = report.elapsed.as_millis(),
++        storage_phase = report.storage.phase.as_str(),
++        acquire_ms = report
++            .storage
++            .acquire_elapsed
++            .map(|time| time.as_millis() as u64),
++        sql_ms = report
++            .storage
++            .sql_elapsed
++            .map(|time| time.as_millis() as u64),
++        pool_size = report.pool.map(|pool| pool.size),
++        pool_idle = report.pool.map(|pool| pool.idle as u64),
+         "Readiness probe failed"
+     );
+     status(StatusCode::SERVICE_UNAVAILABLE, r#"{"status":"not_ready"}"#)
+@@ -59,7 +70,7 @@ mod tests {
+         http::Request,
+     };
+     use ruphish_application::{
+-        health::{ReadinessReason, Storage},
++        health::{PoolSnapshot, ReadinessReason, Storage, StorageDiagnostics, StoragePhase},
+         storage::Error,
+     };
+     use std::{
+@@ -290,6 +301,119 @@ mod tests {
+         assert_response(&app, "/health/live", StatusCode::OK, r#"{"status":"live"}"#).await;
+     }
+
++    struct PhasedDatabase {
++        mode: AtomicUsize,
++        entered: Semaphore,
++    }
++
++    #[async_trait::async_trait]
++    impl Storage for PhasedDatabase {
++        async fn check(&self) -> Result<(), Error> {
++            Ok(())
++        }
++
++        async fn check_with_diagnostics(
++            &self,
++            diagnostics: &StorageDiagnostics,
++        ) -> Result<(), Error> {
++            match self.mode.load(Ordering::SeqCst) {
++                1 => {
++                    diagnostics.begin_pool_acquire();
++                    tokio::time::sleep(Duration::from_secs(2)).await;
++                }
++                2 => {
++                    diagnostics.begin_pool_acquire();
++                    tokio::time::sleep(Duration::from_millis(200)).await;
++                    diagnostics.begin_sql_query();
++                    tokio::time::sleep(Duration::from_secs(2)).await;
++                }
++                3 | 4 => {
++                    diagnostics.begin_pool_acquire();
++                    if self.mode.load(Ordering::SeqCst) == 4 {
++                        diagnostics.begin_sql_query();
++                    }
++                    self.entered.add_permits(1);
++                    std::future::pending::<()>().await;
++                }
++                _ => {}
++            }
++            Ok(())
++        }
++
++        fn pool_snapshot(&self) -> Option<PoolSnapshot> {
++            Some(PoolSnapshot { size: 3, idle: 1 })
++        }
++    }
++
++    fn phased_fixture(mode: usize) -> (Arc<PhasedDatabase>, Service) {
++        let db = Arc::new(PhasedDatabase {
++            mode: AtomicUsize::new(mode),
++            entered: Semaphore::new(0),
++        });
++        let service = Service::new(db.clone());
++        service.started();
++        (db, service)
++    }
++
++    #[tokio::test(start_paused = true)]
++    async fn probe_reports_pool_acquire_timeout() {
++        let (_, service) = phased_fixture(1);
++        let report = service.probe().await;
++        assert_eq!(report.reason, ReadinessReason::StorageTimeout);
++        assert_eq!(report.elapsed, Duration::from_secs(1));
++        assert_eq!(report.storage.phase, StoragePhase::PoolAcquire);
++        assert_eq!(report.storage.acquire_elapsed, Some(Duration::from_secs(1)));
++        assert_eq!(report.storage.sql_elapsed, None);
++        assert_eq!(report.pool, Some(PoolSnapshot { size: 3, idle: 1 }));
++    }
++
++    #[tokio::test(start_paused = true)]
++    async fn probe_reports_sql_timeout() {
++        let (_, service) = phased_fixture(2);
++        let report = service.probe().await;
++        assert_eq!(report.reason, ReadinessReason::StorageTimeout);
++        assert_eq!(report.elapsed, Duration::from_secs(1));
++        assert_eq!(report.storage.phase, StoragePhase::SqlQuery);
++        assert_eq!(
++            report.storage.acquire_elapsed,
++            Some(Duration::from_millis(200))
++        );
++        assert_eq!(report.storage.sql_elapsed, Some(Duration::from_millis(800)));
++    }
++
++    #[tokio::test(start_paused = true)]
++    async fn probe_phase_state_is_local_and_permit_released() {
++        for mode in [3, 4] {
++            let (db, service) = phased_fixture(mode);
++            let first = tokio::spawn({
++                let service = service.clone();
++                async move { service.probe().await }
++            });
++            db.entered.acquire().await.unwrap().forget();
++            first.abort();
++            assert!(matches!(first.await, Err(error) if error.is_cancelled()));
++            db.mode.store(0, Ordering::SeqCst);
++            let next = service.probe().await;
++            assert_eq!(next.reason, ReadinessReason::Ready);
++            assert_eq!(next.storage.phase, StoragePhase::Unclassified);
++            assert_eq!(next.storage.acquire_elapsed, None);
++            assert_eq!(next.storage.sql_elapsed, None);
++        }
++    }
++
++    #[tokio::test(start_paused = true)]
++    async fn probe_optional_diagnostics_preserve_other_storage() {
++        let (db, service) = fixture();
++        service.started();
++        db.mode.store(1, Ordering::SeqCst);
++        let report = service.probe().await;
++        assert_eq!(report.reason, ReadinessReason::StorageError);
++        assert_eq!(report.storage.phase, StoragePhase::Unclassified);
++        assert_eq!(report.storage.acquire_elapsed, None);
++        assert_eq!(report.storage.sql_elapsed, None);
++        assert_eq!(report.pool, None);
++    }
++
+     // Capture structured tracing fields without adding a subscriber dependency.
+     #[derive(Clone, Default)]
+     struct Capture(Arc<Mutex<Vec<BTreeMap<String, String>>>>);
+@@ -383,7 +507,11 @@ mod tests {
+             assert_eq!(fields.get("elapsed_ms").map(String::as_str), Some(elapsed));
+             assert_eq!(
+                 fields.keys().map(String::as_str).collect::<Vec<_>>(),
+-                ["elapsed_ms", "message", "reason"]
++                ["elapsed_ms", "message", "reason", "storage_phase"]
++            );
++            assert_eq!(
++                fields.get("storage_phase").map(String::as_str),
++                Some("unclassified")
+             );
+             let text = format!("{fields:?}");
+             for forbidden in [
+@@ -400,4 +528,46 @@ mod tests {
+             }
+         }
+     }
++
++    #[tokio::test(start_paused = true)]
++    async fn failure_log_reports_only_phase_timings_and_pool_counts() {
++        use tracing::instrument::WithSubscriber;
++        let (_, service) = phased_fixture(2);
++        let capture = Capture::default();
++        assert_response(
++            &router(service),
++            "/health/ready",
++            StatusCode::SERVICE_UNAVAILABLE,
++            r#"{"status":"not_ready"}"#,
++        )
++        .with_subscriber(tracing::Dispatch::new(capture.clone()))
++        .await;
++        let events = capture.0.lock().unwrap();
++        assert_eq!(events.len(), 1);
++        let fields = &events[0];
++        assert_eq!(
++            fields.keys().map(String::as_str).collect::<Vec<_>>(),
++            [
++                "acquire_ms",
++                "elapsed_ms",
++                "message",
++                "pool_idle",
++                "pool_size",
++                "reason",
++                "sql_ms",
++                "storage_phase",
++            ]
++        );
++        for (key, value) in [
++            ("reason", "storage_timeout"),
++            ("storage_phase", "sql_query"),
++            ("elapsed_ms", "1000"),
++            ("acquire_ms", "200"),
++            ("sql_ms", "800"),
++            ("pool_size", "3"),
++            ("pool_idle", "1"),
++        ] {
++            assert_eq!(fields.get(key).map(String::as_str), Some(value));
++        }
++    }
+ }

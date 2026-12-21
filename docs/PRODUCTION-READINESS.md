@@ -159,6 +159,26 @@ Schnellstart-Checkliste (Reihenfolge):
   Recreate-Rollout aus. Alle produktiven Restart-/Login-/Readiness-/
   Restore-/Switchover-Gates bleiben offen.
 
+- 21.12.2026, Abnahme fortgesetzt: Live ArgoCD Synced/Healthy, App 1/1,
+  CNPG 2/2, WAL-Archivierung und Tagesbackups bis 21.12. erfolgreich.
+  Persistente bisher nicht eingecheckte Belege bestätigen API-Negativtests
+  nach Restart (15.12.) und physischen Restore samt menschlich bestätigten
+  Passworttests/Bereinigung (17.12.). Frische synthetische UI-Anlage,
+  CSRF-Negativtests, Klick und CSV-Korrelation bestanden; nur eigene
+  Testkampagne #2 anschließend abgeschlossen, kein Versand ausgelöst.
+  Read-only-DB-Kontrolle: acht Settings-SELECTs 0,886–1,262 ms; kein
+  Ursachenbeweis gegen die weiter beobachteten App-Storage-Timeouts.
+  Temporäre Diagnosekonten/Zugangsdaten/Tunnel vollständig entfernt.
+  Genehmigter Phasenpatch `0007` trennt Pool-Akquise und SQL bei gleicher
+  1-s-Deadline. Native Tests der drei betroffenen Crates: 225 bestanden,
+  69 ausdrücklich ignoriert/nicht bestanden; Ruphish-Python: 51 bestanden.
+  **Kein neues Release-Artefakt und kein Imagewechsel:** vollständiger
+  Build/Audits/zwei Browser-Piloten noch offen; lokal nur 3,8 GiB frei,
+  freigegebener Buildhost per SSH zunächst nicht erreichbar.
+  Readiness-Ursache, Hubble und Switchover bleiben offen; keine Produktions-,
+  Kampagnen- oder SMTP-Freigabe.
+  [Belege und Grenzen](runbooks/ruphish-cluster-acceptance.md#fortsetzung-21122026-funktionstest-und-storage-kontrollmessung).
+
 ## 1. Bootstrap & Talos
 
 **Autoupdate (18.10.2026):** SUC und zielnode-bezogenes Prepare sind implementiert,

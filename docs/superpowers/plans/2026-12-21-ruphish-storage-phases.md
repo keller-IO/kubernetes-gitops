@@ -34,7 +34,7 @@
 - [x] Relevante Regeln, Sourcepatch-Provenienz und bestehende Readiness-Diagnose lesen.
 - [x] Baseline: `nix develop --command env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s images/ruphish -p 'test_*.py'`: **47/47 PASS**.
 - [x] Build-Preflight: lokal 3,8 GiB frei; SSH zu `hcf.zeuthen.desy.de` mit Timeout fehlgeschlagen.
-- [ ] Planprüfung und Ausführungsmodus durch Ingo bestätigen lassen.
+- [x] Planprüfung und Ausführungsmodus durch Ingo bestätigen lassen: inline genehmigt.
 
 ### Task 1: Phasendiagnose und Provenienz
 
@@ -42,6 +42,7 @@
 - Create: `images/ruphish/patches/0007-storage-phase-diagnostics.patch`.
 - Modify: `images/ruphish/inputs.json`, `images/ruphish/patches/README.md`.
 - Modify: `images/ruphish/test_source_patches.py`, `images/ruphish/test_check_reports.py`.
+- Modify: `images/ruphish/source_patches.py` (belegter geordneter Preflight-Fix).
 - Im reproduzierten, separaten Sourcecheckout: `crates/ruphish-application/src/health.rs`,
   `crates/ruphish-adapters/src/database/health.rs`, `crates/ruphish-http/src/health.rs`.
 - Modify: `docs/PRODUCTION-READINESS.md`, `docs/runbooks/ruphish-cluster-acceptance.md`.
@@ -62,32 +63,32 @@
 - Neue erlaubte Log-Felder: `storage_phase`, `acquire_ms`, `sql_ms`,
   `pool_size`, `pool_idle`; nur feste Kategorien/Zahlen bzw. fehlende optionale Werte.
 
-- [ ] Im exakten gepatchten Source neue kontrollierte Tokio-Tests zuerst ergänzen:
+- [x] Im exakten gepatchten Source neue kontrollierte Tokio-Tests zuerst ergänzen:
   `probe_reports_pool_acquire_timeout` (1 s, Phase PoolAcquire, keine SQL-Dauer),
   `probe_reports_sql_timeout` (Akquise 200 ms, SQL 800 ms, Gesamtdeadline 1 s),
   `probe_phase_state_is_local_and_permit_released` (Abbruch, nächste Probe unabhängig),
   `probe_optional_diagnostics_preserve_other_storage` (unveränderte Fakes/Provider).
-- [ ] RED ausführen und fehlende Phasendiagnose als tatsächlichen Testfehler festhalten:
+- [x] RED ausführen und fehlende Phasendiagnose als tatsächlichen Testfehler festhalten:
   `cargo test -p ruphish-http health --locked`.
   Source ausschließlich in eigener Arbeitskopie bearbeiten, nicht im bisherigen Evidenzcheckout.
-- [ ] Diagnosezustand/Defaults ergänzen; PostgreSQL erst denselben Pool akquirieren,
+- [x] Diagnosezustand/Defaults ergänzen; PostgreSQL erst denselben Pool akquirieren,
   dann dieselbe Query über diese Verbindung ausführen. Kein zusätzlicher Poller,
   kein zusätzlicher Pool und keine zusätzliche Query. Abbruchpfade nicht verschlucken.
-- [ ] HTTP-Fehlerlogs erweitern; `failure_log_excludes_storage_text` um genaue Feld-Allowlist,
+- [x] HTTP-Fehlerlogs erweitern; `failure_log_excludes_storage_text` um genaue Feld-Allowlist,
   Provider-Fallback und Ausschluss dynamischer Error-Texte erweitern. Bestehende
   Deadline-/Overlap-/Drain-/HTTP-Vertragstests unverändert oder streng additiv behalten.
-- [ ] GREEN: gezielte Tests plus Adapter-Health-Tests ausführen:
+- [x] GREEN: gezielte Tests plus Adapter-Health-Tests ausführen:
   `cargo test -p ruphish-http health --locked`;
   `cargo test -p ruphish-adapters health --locked`.
   Ignorierte PostgreSQL-Tests nicht als bestanden zählen; realer Provider zusätzlich im Pilot.
-- [ ] Neuen Patch nach 0006 erzeugen, SHA256 pinnen und echten Patch-Replay prüfen.
+- [x] Neuen Patch nach 0006 erzeugen, SHA256 pinnen und echten Patch-Replay prüfen.
   Scope-Test auf die drei Health-Quelldateien begrenzen; Lockfiles/Dependencies dürfen nicht ändern.
-- [ ] `test_previous_build_without_storage_phase_diagnostics_cannot_pass_source_gate`
+- [x] `test_previous_build_without_storage_phase_diagnostics_cannot_pass_source_gate`
   zuerst RED, dann mit gepinntem Patch GREEN: Belege des bisherigen Images dürfen nicht passieren.
-- [ ] Ruphish-Python-Baseline erneut ausführen; unabhängigen Patch-/Semantikreview einholen.
-- [ ] Readiness und Runbook um tatsächliche 21.12.-Belege und ausdrücklich offene Ursache ergänzen.
+- [x] Ruphish-Python-Baseline erneut ausführen; unabhängigen Patch-/Semantikreview einholen.
+- [x] Readiness und Runbook um tatsächliche 21.12.-Belege und ausdrücklich offene Ursache ergänzen.
   Keine privaten Werte, neuen Diagnosepasswörter oder bisherigen Klartext-Render übernehmen.
-- [ ] Task committen: `feat(ruphish): classify storage probe phases without changing deadline`.
+- [x] Task committen: `feat(ruphish): classify storage probe phases without changing deadline`.
 
 ### Task 2: Vollständige Artefakt-Gates und PR
 
@@ -126,3 +127,19 @@ Spec-Abdeckung, Phasen-/Typnamen, Review-Fokus und Gate-Reihenfolge geprüft.
 Alle fünf Review-Fokus-Punkte sind in Task 1 durch Tests oder explizite
 Begrenzung der Pool-Momentaufnahme berücksichtigt. Task 2 ist ohne geeigneten
 Buildhost blockiert. Ein späterer Ursachenfix ist nicht Teil dieses Diagnoseplans.
+
+## Ausführungsstand 21.12.2026
+
+Sourcepatch und Harness-Fix implementiert. RED→GREEN für Phaseninterface,
+geschlossenen echten PostgreSQL-Pool, alte Artefaktprovenienz und
+überlappende Patchfolge beobachtet. 16 Health-Tests plus 2 Adapter-Health-Tests,
+anschließend die vollständigen Tests der drei betroffenen Crates:
+225 bestanden, 69 ignoriert (nicht als bestanden gezählt). 51 Ruphish-Python-
+Tests und `nix develop --command just validate` bestanden. Pinned rustfmt
+auf den drei geänderten Rust-Dateien ausgeführt.
+
+Unabhängiger Gesamt-/Semantikreview ohne Critical-, Important- oder
+belastbare Minor-Funde. Reale PostgreSQL-Cancellation unter Fehlerlast und
+Release-Reife bleiben durch ausstehende volle Piloten/Artefakt-Gates offen.
+Task 2 ist weiterhin blockiert: kein neuer Digest, keine Veröffentlichung,
+kein ausrollbares Image. Ein etwaiger Draft-PR ist ausschließlich Codevorbereitung.
