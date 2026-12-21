@@ -66,3 +66,14 @@ Der bereits freigegebene alternative Buildhost `hcf.zeuthen.desy.de`
 war beim SSH-Preflight nicht erreichbar. Vor Buildstart Erreichbarkeit
 und ausreichend persistenten Speicher bestätigen; keine fremden
 Container/Images löschen und kein globales Prune verwenden.
+
+## Zusätzliche Freigabe: Runtime-Sicherheitskorrektur
+
+Der erste Vollbuild bestand Quellgates und Tests, scheiterte jedoch am
+Runtime-HIGH CVE-2026-136270. Ingo genehmigte am 21.12. ausdrücklich
+`glibc-2.44`, `glibc-2.44-locale-posix`, `ld-linux-2.44` und
+`libcrypt1-2.44` jeweils exakt `2.44-r34` statt `2.44-r31`.
+Keine anderen Dependency-Bumps und keine Advisory-Ausnahme. Tatsächliches
+Paketdelta muss sich auf diese vier Versionen begrenzen. Unveränderte
+Quell-/Testlayer dürfen identitätsgebunden wiederverwendet werden;
+Runtime-Gate und beide vollständigen Piloten sind erneut erforderlich.

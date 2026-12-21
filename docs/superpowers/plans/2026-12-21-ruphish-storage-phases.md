@@ -102,17 +102,17 @@
 - Produces: vollständig geprüftes neues OCI-Artefakt, zwei Pilotberichte,
   neues unveränderliches Registry-Tag/Digest und reviewbarer PR.
 
-- [ ] Buildhost-Erreichbarkeit, persistenten freien Platz (mindestens 20 GiB),
+- [x] Buildhost-Erreichbarkeit, persistenten freien Platz (mindestens 20 GiB),
   rootless Podman und Ressourcengrenzen vor Buildstart bestätigen.
   Ohne geeigneten Host/Platz Build und Digeständerung blockiert lassen.
-- [ ] Bestehenden Sourcebuild starten:
+- [x] Bestehenden Sourcebuild starten:
   `nix develop --command just ruphish-build <neues-persistentes-buildverzeichnis>`.
   Cargo/npm-/Runtime-Gates und vollständige Rust-/UI-Tests müssen bestehen.
   Neue Advisory- oder Yank-Blocker melden; keine ungefragten Dependency-Updates.
-- [ ] Browserwerkzeug-Provenienz prüfen; zwei getrennte vollständige Piloten:
+- [x] Browserwerkzeug-Provenienz prüfen; zwei getrennte vollständige Piloten:
   `nix develop --command just ruphish-pilot <neues-pilotverzeichnis> <artifact.json> <browser-tools.json>`.
   Je alle Pflichtfälle/Browser-Schritte, CSV-Korrelation und vollständiges eigenes Cleanup verlangen.
-- [ ] Artefakt/Quellabweichungen und Gate-Belege unabhängig reviewen.
+- [x] Artefakt/Quellabweichungen und Gate-Belege unabhängig reviewen.
 - [ ] Erst dann freigegebene Veröffentlichung unter neuem Tag, Digestvergleich,
   Deployment-Digest aktualisieren. Nicht veröffentlichen/rollen, falls Scope oder Freigabe unklar.
 - [ ] Gerenderten Image-/Ressourcen-/Security-Vertrag ohne Secret-Ausgabe prüfen;
@@ -141,5 +141,21 @@ auf den drei geänderten Rust-Dateien ausgeführt.
 Unabhängiger Gesamt-/Semantikreview ohne Critical-, Important- oder
 belastbare Minor-Funde. Reale PostgreSQL-Cancellation unter Fehlerlast und
 Release-Reife bleiben durch ausstehende volle Piloten/Artefakt-Gates offen.
-Task 2 ist weiterhin blockiert: kein neuer Digest, keine Veröffentlichung,
-kein ausrollbares Image. Ein etwaiger Draft-PR ist ausschließlich Codevorbereitung.
+Task 2: Nach anfänglichem Platzblocker ergab eine erneute lokale Prüfung
+35 GiB freien persistenten Speicher. Vollständiger Build durchgeführt:
+407 Rust-/118 UI-Tests bestanden, 74 Rust-Tests ignoriert. Runtime-HIGH
+CVE-2026-136270 blockierte den ersten Kandidaten. Genehmigte Korrektur
+ausschließlich vier glibc-Pakete `2.44-r31` → `2.44-r34`, echter Runner-
+Regressionstest RED→GREEN, Python-Suite jetzt 52 PASS.
+
+Korrigierter Build: unveränderte Quell-/Testlayer identitätsgebunden aus
+Cache wiederverwendet; Source-Audits erneut grün, Runtime 43 Pakete/null
+Befunde. Exakt vier Paketänderungen unabhängig geprüft. Zwei vollständige
+Piloten (#2/#3) je 10/10 und 11 Browser-Schritte bestanden, Cleanup/null
+externe Sends. Paralleler Pilot #1 mit gemeinsamem privaten SELinux-Mount
+fehlgeschlagen und nicht mitgezählt; #3 danach seriell bestanden.
+
+Artefakt-/Runtime-/Pilotreview ohne Funde. OCI-Digest
+`sha256:6f436987c8f0cafb5c79b1b2fe4fe50fd3cd350240cc41f46f81e545b6dbf78d`.
+Keine Veröffentlichung und kein Deployment-Pin bisher. Die offenen
+Veröffentlichungs-/GitOps-Gates sind keine Produktionsfreigabe.

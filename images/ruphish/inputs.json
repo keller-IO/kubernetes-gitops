@@ -34,6 +34,7 @@
   "node": "docker.io/library/node:26.8.1-bookworm@sha256:9f94d34c787165dca03b74e5bf9c3bf90e8de79b19aa3d87fe1fa1694bf75c89",
   "runtime": "cgr.dev/chainguard/wolfi-base@sha256:37b0731176b66bf79b928f00b7f0c650d18c633a862ac6b131eef58d2072e709",
   "runtime_packages": {
+    "glibc": "2.44-r34",
     "ca_certificates_bundle": "20261020-r1",
     "curl": "8.23.0-r5",
     "libgcc": "16.2.0-r5"

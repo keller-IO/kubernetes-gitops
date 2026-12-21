@@ -48,6 +48,7 @@ for pair in "NODE_IMAGE node" "RUST_IMAGE rust" "RUNTIME_IMAGE runtime"; do
   args+=(--build-arg "$key=$value")
 done
 args+=(--build-arg "SOURCE_COMMIT=$source_ref"
+  --build-arg "GLIBC_VERSION=$(jq -r .runtime_packages.glibc "$recipe/inputs.json")"
   --build-arg "CA_BUNDLE_VERSION=$(jq -r .runtime_packages.ca_certificates_bundle "$recipe/inputs.json")"
   --build-arg "CURL_VERSION=$(jq -r .runtime_packages.curl "$recipe/inputs.json")"
   --build-arg "LIBGCC_VERSION=$(jq -r .runtime_packages.libgcc "$recipe/inputs.json")"

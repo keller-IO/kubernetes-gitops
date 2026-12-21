@@ -55,6 +55,11 @@ RUN apk add --no-cache ca-certificates-bundle=${CA_BUNDLE_VERSION} curl=${CURL_V
     && chmod 0700 /var/lib/ruphish \
     && chown 10001:10001 /var/lib/ruphish \
     && apk info -v > /usr/share/ruphish-os-packages.txt
+ARG GLIBC_VERSION
+RUN apk add --no-cache \
+      glibc-2.44=${GLIBC_VERSION} glibc-2.44-locale-posix=${GLIBC_VERSION} \
+      ld-linux-2.44=${GLIBC_VERSION} libcrypt1-2.44=${GLIBC_VERSION} \
+    && apk info -v > /usr/share/ruphish-os-packages.txt
 COPY --from=build /src/LICENSE /usr/share/doc/ruphish/LICENSE
 COPY --from=build /src/THIRD-PARTY-NOTICES.md /usr/share/doc/ruphish/THIRD-PARTY-NOTICES.md
 COPY --from=build /src/dist/admin/THIRD-PARTY-NOTICES.txt /usr/share/doc/ruphish/THIRD-PARTY-NOTICES.txt

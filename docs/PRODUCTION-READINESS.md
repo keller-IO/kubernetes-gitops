@@ -172,9 +172,17 @@ Schnellstart-Checkliste (Reihenfolge):
   Genehmigter Phasenpatch `0007` trennt Pool-Akquise und SQL bei gleicher
   1-s-Deadline. Native Tests der drei betroffenen Crates: 225 bestanden,
   69 ausdrücklich ignoriert/nicht bestanden; Ruphish-Python: 51 bestanden.
-  **Kein neues Release-Artefakt und kein Imagewechsel:** vollständiger
-  Build/Audits/zwei Browser-Piloten noch offen; lokal nur 3,8 GiB frei,
-  freigegebener Buildhost per SSH zunächst nicht erreichbar.
+  Vollbuild: 407 Rust-/118 UI-Tests bestanden, 74 Rust-Tests ignoriert.
+  Erstes Runtime-Gate blockierte CVE-2026-136270 in vier glibc-Paketen
+  `2.44-r31`; gezielter Fix auf `2.44-r34` ausdrücklich freigegeben.
+  Paketvergleich: ausschließlich diese vier Änderungen, weiterhin 43 Pakete.
+  Korrigiertes Artefakt besteht Source-/Runtime-Gates (Runtime 0 Befunde;
+  Root-npm 3 LOW). Unveränderten nativen/UI-Testlayer wiederverwendet.
+  Zwei vollständige Piloten (#2/#3) je 10/10 mit 11/11 Browser-Schritten,
+  Restore und Cleanup bestanden; ein paralleler Lauf #1 mit Browser-Mount-
+  EACCES bleibt ausdrücklich fehlgeschlagen und wird nicht mitgezählt.
+  Lokaler OCI-Digest `sha256:6f436987c8f0cafb5c79b1b2fe4fe50fd3cd350240cc41f46f81e545b6dbf78d`,
+  Archiv-SHA256 geprüft. **Noch keine Veröffentlichung oder Image-Umstellung.**
   Readiness-Ursache, Hubble und Switchover bleiben offen; keine Produktions-,
   Kampagnen- oder SMTP-Freigabe.
   [Belege und Grenzen](runbooks/ruphish-cluster-acceptance.md#fortsetzung-21122026-funktionstest-und-storage-kontrollmessung).

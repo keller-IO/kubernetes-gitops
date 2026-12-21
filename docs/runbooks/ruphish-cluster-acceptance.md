@@ -555,9 +555,77 @@ Originalquelle unverändert lässt.
 
 Native Testbelege persistent unter `~/ruphish-evidence/20261221-pool-sql-tests/`.
 Disposable Compiler-Zwischenprodukte auf tmpfs sind keine Release-Artefakte.
-Ein vollständiger Quellbuild samt frischen Audits, Runtime-Scan und zwei
-Browser-Piloten fehlt noch. Lokal nur 3,8 GiB frei; alternativer bereits
-freigegebener Buildhost beim SSH-Preflight nicht erreichbar.
+Zu diesem Zwischenstand fehlte noch ein vollständiger Quellbuild samt
+frischen Audits, Runtime-Scan und zwei Browser-Piloten. Anfangs lokal nur 3,8 GiB frei; alternativer bereits
+freigegebener Buildhost beim SSH-Preflight nicht erreichbar. Eine erneute
+Platzprüfung ergab inzwischen 35 GiB freien persistenten Speicher:
+Vollbuild lokal über das unveränderte `just ruphish-build` gestartet,
+Belege unter `~/ruphish-evidence/20261221-pool-sql-build/`.
+Laufendes Buildlog: `~/ruphish-evidence/20261221-pool-sql-tests/full-build.log`.
 Kein neues Image veröffentlicht, kein Deployment-Digest geändert.
 Readiness-Ursache, Hubble-/Switchover-Abnahme und separate Kampagnen-/
 SMTP-Freigaben bleiben offen.
+
+### Vollbuild und gezielter Runtime-Sicherheitsfix
+
+Vollständiger Quellbuild des Phasencodes: Source-Advisory-Gate bestanden,
+407 Rust-Tests und 118 UI-Artefakttests bestanden; 74 Rust-Tests ignoriert
+und ausdrücklich nicht als bestanden gezählt. Der erste Kandidat wurde
+nicht freigegeben: Runtime-HIGH CVE-2026-136270 in vier vorhandenen
+glibc-Paketen `2.44-r31`.
+
+Der Nutzer genehmigte ausdrücklich ausschließlich folgende Änderungen
+auf `2.44-r34`, keine Advisory-Ausnahme und keine anderen Dependency-Bumps:
+`glibc-2.44`, `glibc-2.44-locale-posix`, `ld-linux-2.44`,
+`libcrypt1-2.44`. Alle vier exakten Pakete waren im Wolfi-Repository
+verfügbar. Pin in `inputs.json`, eigener Runtime-Installationsschritt nach
+der unveränderten bisherigen Paketlayer und anschließendes erneuertes
+Paketinventory; Runner übergibt die Revision. Regression für den echten
+Bash-Runner zunächst RED, danach gesamte Python-Suite 52 PASS.
+
+Der korrigierte Vollbuild verwendet byteidentische Anwendungsbinary und
+den bereits erfolgreichen unveränderten nativen/UI-Testlayer weiter;
+die 407/118 Tests wurden dabei nicht als neu ausgeführt ausgegeben.
+Source-Audits erneut grün: Cargo 666 Pakete ohne Advisory-Diagnosen,
+Root-npm drei LOW, UI-npm null Befunde. Runtime 43 Pakete, null Befunde.
+Vollständiger Paketvergleich: **nur die vier genehmigten Revisionen geändert**,
+keine Pakete hinzugefügt/entfernt und keine anderen Versionsänderungen.
+
+- Image-ID:
+  `sha256:60f0f8b6171517f717dbda6acd9427ab71354e09ae59e7a7dbe2a36c821a4188`.
+- OCI-Manifestdigest:
+  `sha256:6f436987c8f0cafb5c79b1b2fe4fe50fd3cd350240cc41f46f81e545b6dbf78d`.
+- Archiv-SHA256:
+  `495395d929ffded7673830b4b58be5b3c908e321c22baa4073915af28f3dc719`,
+  unabhängig gegen das echte Archiv geprüft.
+- Belege: `~/ruphish-evidence/20261221-pool-sql-build-glibc-r34/`.
+
+Piloten #2 und #3 vollständig bestanden: jeweils 10/10 Pflichtfälle,
+11/11 Browser-Schritte, PostgreSQL-TLS, Auth/CSRF, Klick/CSV, Ersatz,
+Restore, eigenes Cleanup, null externe Sends. Image-ID, Source und alle
+sieben Patchidentitäten entsprechen exakt dem geprüften Artefakt.
+Belege: `~/ruphish-evidence/20261221-pool-sql-pilot-2/pilot.json`
+und `.../20261221-pool-sql-pilot-3/pilot.json`.
+
+Pilot #1 lief parallel zu #2 und scheiterte beim Browserstart mit
+`EACCES /e2e/flow.mjs`; sein `failure.json` bleibt erhalten,
+Cleanup bestätigt, **kein PASS**. Beide Aufrufe verwenden dieselbe
+Browser-Quelldatei mit privatem SELinux-`:Z`-Relabel. Solche Aufrufe
+sind daher nicht unabhängig parallelisierbar. Der neue Pilot #3 lief
+seriell nach #2 und bestand ohne Abschalten von SELinux oder anderer
+Schutzmaßnahmen. Kein App-Defekt aus diesem Harness-Zugriffsfehler abgeleitet.
+
+Der bisherige Build-Runner verwahrt Ausgabedateien erst nach erfolgreichem
+Gesamtgate; beim fehlgeschlagenen Runtime-Gate wurden die ursprünglichen
+JSON-Berichte durch temporäres Cleanup entfernt. Der identische lokale,
+unveröffentlichte Kandidat wurde deshalb in
+`~/ruphish-evidence/20261221-pool-sql-runtime-failure/` gesichert und
+diagnostisch erneut gescannt. Dies rekonstruiert nicht nachträglich einen
+erfolgreichen Release-Beleg; `failure.json` hält den ursprünglichen
+Fehlschlag und diese Grenze ausdrücklich fest.
+
+Zusätzlicher unabhängiger Review bestätigte Runtime-Pinning, Paketdelta,
+Image-/Archiv-/Sourceidentität und beide erfolgreichen Piloten ohne Funde.
+**Noch keine Veröffentlichung, kein Deployment-Pin und kein Rollout.**
+Readiness-Ursache, Switchover, Hubble und endgültige Produktions-/
+Kampagnen-/SMTP-Freigaben bleiben davon getrennt offen.
