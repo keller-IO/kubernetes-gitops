@@ -121,9 +121,18 @@
   keine direkte Ausgabe eines produktiv entschlüsselnden `scripts/render.sh`.
   Getan 21.12.: Ruphish-Overlay mit synthetischen SOPS-Payloads gerendert:
   13 Ressourcen, nur neuer Digest, alter Digest abwesend.
-- [ ] `nix develop --command just validate`, finales Whole-Branch-Review, PR erstellen.
-- [ ] Ergebnis mit belegten Gates und verbleibenden Live-Risiken melden.
-  Kein Merge ohne geltende Freigabe; kein Readiness-/Produktions-PASS aus dem Diagnose-Image ableiten.
+- [x] `nix develop --command just validate`, finales Whole-Branch-Review, PR erstellen.
+  Getan 21.12.: Validate EXIT 0 auf dem committeten Stand (Head `5614db3`),
+  Whole-Branch-Review ohne Funde, PR #595 erstellt und per Merge-Queue nach
+  grüner CI gemerged (14:42:25Z).
+- [x] Ergebnis mit belegten Gates und verbleibenden Live-Risiken melden.
+  Getan 21.12.: Rollout (Pod auf Digest `6f436987…`, Ready 200 intern),
+  Switchover PASS (16 s, `pool_acquire`-Erholung ohne App-Neustart,
+  Datenerhalt belegt) und Hubble-Nachweis PASS (234 Flüsse sämtlich
+  FORWARDED, null Drops im Namespace); dokumentiert in Runbook und
+  Readiness-Timeline. Verbleibend: Tagesbackup auf neuer Primary
+  (22.12. 02:40Z), Readiness-Ursache `storage_timeout` weiter beobachten.
+  Kein Readiness-/Produktions-PASS aus dem Diagnose-Image abgeleitet.
 
 ## Plan-Selbstprüfung
 
@@ -173,3 +182,15 @@ Deployment-Pin auf Tag + Digest aktualisiert; gerendertes Overlay:
 interne Unterbrechung). Post-Rollout-Prüfung, Switchover und Hubble-Nachweis
 bleiben separate Abnahmeschritte; dies ist keine pauschale
 Produktionsfreigabe.
+
+Abnahmeergebnis 21.12. (nach Merge): Rollout vollzogen (Pod
+`ruphish-6f94785847-h92zt`, Readiness 200 in 8,4 ms intern). Switchover
+`ruphish-pg-1 → ruphish-pg-2` PASS in 16 s; kein App-Pod-Neustart, ein
+Readiness-503 klassifiziert als `pool_acquire` (4 ms) mit Erholung,
+Datenerhalt per Read-only-SQL, WAL-Archivierung fortgesetzt. Hubble
+read-only PASS: 234 Flüsse sämtlich FORWARDED, Egress nur kube-dns:53,
+null Drops mit `ruphish`-Beteiligung (Drop-Reporting aktiv belegt).
+Belege: `~/ruphish-evidence/20261221T145212Z-cnpg-switchover-acceptance.json`
+und `~/ruphish-evidence/20261221T153100Z-hubble-acceptance/`. Offen:
+Tagesbackup auf neuer Primary (22.12. 02:40Z) sowie die weiter
+beobachtete `storage_timeout`-Ursache.

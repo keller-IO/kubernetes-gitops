@@ -200,6 +200,26 @@ Schnellstart-Checkliste (Reihenfolge):
   **Merge ist der Rollout** (Recreate, kurze interne Unterbrechung).
   Readiness-Ursache, Switchover- und Hubble-Abnahme bleiben danach offen.
 
+- 21.12.2026, Rollout, Switchover und Hubble abgeschlossen: PR #595 nach
+  grüner CI per Merge-Queue gemerged (14:42:25Z); ArgoCD synchronisierte,
+  Recreate-Rollout auf Digest `6f436987…` (Pod Ready, 0 Restarts,
+  Readiness 200 in 8,4 ms intern). Phasen-Diagnose aktiv
+  (`storage_phase`, `pool_size`, `pool_idle`). Kontrollierter CNPG-
+  Switchover `ruphish-pg-1 → ruphish-pg-2` PASS: Promotion in 16 s,
+  Timeline 2, `systemID` unverändert, kein App-Pod-Neustart, genau ein
+  Readiness-503 klassifiziert als `pool_acquire` (4 ms) mit Erholung
+  im nächsten Probe-Intervall, Datenerhalt per Read-only-SQL belegt
+  (Kampagnen/Events/Groups unverändert), WAL-Archivierung auf neuer
+  Primary fortgesetzt. Hubble read-only PASS: 234 Flüsse im Namespace
+  sämtlich FORWARDED (App→neue Primary:5432, Replikation), Egress nur
+  kube-dns:53 beobachtet, null Drops mit `ruphish`-Beteiligung bei
+  aktivem Drop-Reporting (1337 host-seitig im Puffer). **Noch offen:**
+  Tagesbackup auf neuer Primary (22.12. 02:40Z), Readiness-Ursache
+  (`storage_timeout` bleibt zu beobachten), externes 403/Allowlist,
+  Cookie-Härtung, Credential-Rotation, physischer Restore.
+  Keine Produktions-, Kampagnen- oder SMTP-Freigabe.
+  [Ergebnisse und Belege](runbooks/ruphish-cluster-acceptance.md#ergebnisse-21122026-rollout-switchover-hubble).
+
 ## 1. Bootstrap & Talos
 
 **Autoupdate (18.10.2026):** SUC und zielnode-bezogenes Prepare sind implementiert,

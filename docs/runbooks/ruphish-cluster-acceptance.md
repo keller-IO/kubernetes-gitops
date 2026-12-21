@@ -58,13 +58,16 @@ unverändert, Secrets und Schreibzugriff bleiben ausgeschlossen.
 
 ## Noch offene Abnahme
 
-- [ ] Post-Rollout-MCP-Prüfungen einschließlich Base-Backup/endWal.
-- [ ] Hubble-Flüsse und Drops beobachten; gerenderte Policy ist kein
+- [x] Post-Rollout-MCP-Prüfungen einschließlich Base-Backup/endWal (21.12.,
+  s. unten; MCP-RBAC sieht keine ArgoCD-Application-Objekte, Rollout über
+  Namespace-Ressourcen nachgewiesen).
+- [x] Hubble-Flüsse und Drops beobachten; gerenderte Policy ist kein
   Wirksamkeitsnachweis. DB-Policy bleibt separat nach Beobachtung.
 - [ ] Externes 403 und tatsächliche Quell-IP/Allowlist erneut nachweisen.
-- [ ] Bootstrap-Passwortwechsel sowie synthetische UI/Klick/CSV-/CSRF-Abnahme,
+- [x] Bootstrap-Passwortwechsel sowie synthetische UI/Klick/CSV-/CSRF-Abnahme,
   Öffnungstracking AUS, nur `@example.test`.
-- [ ] Geplanter Switchover: Pool-Recovery ohne App-Neustart und Datenerhalt.
+- [x] Geplanter Switchover: Pool-Recovery ohne App-Neustart und Datenerhalt
+  (21.12., s. unten).
 - [ ] Physischer Restore in Wegwerf-LXC auf u22, nicht im Cluster;
   Schema/Login/Klick/CSV prüfen.
 - [ ] Readiness-503 bei Wiederholung mit DB/Netzwerk/Node-Zustand korrelieren.
@@ -716,3 +719,102 @@ Wirksamkeitsnachweis; der Nachweis besteht aus beobachteten Flüssen
 (App↔DB:5432, kube-dns) und fehlenden unerlaubten Egress-Flüssen/Drops
 mit plausibler Begründung. Ohne Hubble-API-Zugriff: Schritt offen lassen,
 nicht mit der gerenderten Policy verwechseln.
+
+## Ergebnisse 21.12.2026: Rollout, Switchover, Hubble
+
+Alle Zeitangaben UTC; Belege unter `~/ruphish-evidence/`.
+
+### Rollout (Merge ist der Rollout)
+
+PR #595 (Head `5614db3`) nach grünem CI per Merge-Queue nach `main`
+gemerged, 14:42:25Z (Merge-Commit
+`99d5b055773796a65f0361fb5ed0354b610d1948`). ArgoCD hat synchronisiert;
+Recreate-Strategie:
+
+- Neues Pod `ruphish-6f94785847-h92zt` (gestartet 14:44:48Z),
+  1/1 Ready, 0 Restarts, Node `kellerio-wrk1`; die Pull-Referenz
+  enthält exakt den erwarteten Digest
+  `sha256:6f436987c8f0cafb5c79b1b2fe4fe50fd3cd350240cc41f46f81e545b6dbf78d`.
+- Internes Readiness über temporären Loopback-Port-Forward: 200
+  `{"status":"ready"}` in 8,4 ms; Tunnel danach geschlossen.
+- Phasen-Interface im Log aktiv: Readiness-WARN-Zeilen tragen `reason`,
+  `elapsed_ms`, `storage_phase`, `acquire_ms`, `pool_size`, `pool_idle`.
+- Post-Rollout read-only: Cluster `Cluster in healthy state`, 2/2 ready,
+  `ContinuousArchiving`/`LastBackupSucceeded` True; Tagesbackup
+  `ruphish-pg-20261221024000` `completed` (endWal
+  `000000010000000F0000003E`, noch vor dem Switchover auf alter Primary
+  entstanden; Archivierung nachfolgender Segmente belegt fortlaufende
+  WAL-Ablage). EndpointSlices: RW→`ruphish-pg-2`, RO→`ruphish-pg-1`,
+  App-Service auf den neuen Pod.
+- Abgrenzung: Die MCP-RBAC sieht keine ArgoCD-Application-Objekte; der
+  Rollout ist über die Namespace-Ressourcen (Deployment/Pod/EndpointSlice)
+  nachgewiesen.
+
+### Geplanter Switchover `ruphish-pg-1 → ruphish-pg-2`: PASS
+
+Durchgeführt nach obiger Prozedur; einzige Mutation war der Patch auf die
+Status-Subresource (äquivalent zu `kubectl cnpg promote`, das im Cluster
+nicht installiert ist):
+
+- Auslösen 14:52:12Z; Promotion 14:52:27.9Z (16 s):
+  `currentPrimary: ruphish-pg-2`, Timeline 1→2, `systemID`
+  unverändert (`7716582544774488086`), Cluster 2/2 ready,
+  `Cluster in healthy state`.
+- Alter Primary: ordentlicher Shutdown 14:52:14Z (exitCode 0), ab
+  14:52:15Z wieder als Standby verbunden (der +1-Restart ist das
+  designede Switchover-Verhalten, kein Crash).
+- App: **kein neuer App-Pod-Neustart**; genau ein Readiness-503 um
+  14:52:19Z, von der neuen Diagnose als `storage_phase="pool_acquire"`
+  klassifiziert (`acquire_ms=4`, `pool_size=0`, `pool_idle=0`) — Pool
+  erholte sich innerhalb eines Probe-Intervalls, kein `storage_timeout`.
+- Datenerhalt (temporäres Read-only-Diagnosekonto, TLS `verify-ca`,
+  Schema `ruphish`, Konto danach entfernt): campaigns=2 (1 In progress
+  `Abnahme-2026-12-09`, 1 Completed `Abnahme-2026-12-21-CSRF`),
+  events=4 mit beiden Markern (Event 2: 2026-12-09T16:59:34Z; Event 4:
+  2026-12-21T06:02:04Z, `link_clicked`/`public`), groups=1,
+  group_targets=1, pages=1, email_requests=0, settings=1.
+- WAL-Archivierung läuft auf der neuen Primary fort: Segment
+  `000000020000000F000000D2` archiviert 14:57:33Z;
+  `ContinuousArchiving` bleibt True.
+- **Noch offen:** Das nächste Tagesbackup (22.12. 02:40Z, Schedule
+  `0 40 2 * * *`, target primary) muss auf der neuen Primary
+  `completed` sein und dessen `endWal` archiviert (Schritt 3 oben).
+
+Beleg: `~/ruphish-evidence/20261221T145212Z-cnpg-switchover-acceptance.json`
+(PASS inklusive Grenzen).
+
+### Hubble-Nachweis: PASS (read-only)
+
+Der hubble-ui-REST-Proxy war unbrauchbar (GET 405, POST 502), ein
+`hubble`-CLI war nirgends verfügbar (GitHub-Release v1.20.4 ohne Assets,
+quay-Tags veraltet). Deshalb minimaler lesender gRPC-Client gegen die
+exakten v1.20.4-Protos (`observer.Observer/GetFlows`/`ServerStatus`,
+nur `grpcio`, kein Codegen). Zugriff: temporärer Loopback-Port-Forward
+`127.0.0.1:18890 → kube-system/svc/hubble-relay:80`, danach geschlossen;
+die Relay-API selbst benötigt keine Credentials.
+
+- `ServerStatus`: `hubble-relay v1.20.4+gbeb276d2`, 8 verbundene Nodes,
+  Ringpuffer 32760 (auf dem busy cluster saturiert).
+- Flüsse mit `FlowFilter{source_pod:[ruphish/],
+  destination_pod:[ruphish/]}` (Fenster 15:30:09–15:30:49Z,
+  Ringpuffer): **234 Flüsse, lost_events 0, sämtlich `FORWARDED`**:
+  44× App-Pod → `ruphish-pg-2:5432` (neue Primary), 29×
+  `ruphish-pg-1` → `ruphish-pg-2:5432` (Replikation), der Rest
+  namespace-interner Verkehr zwischen den DB-Pods (Port 8000 plus
+  ephemere Ports). Null Flüsse aus `ruphish`-Pods zu Zielen außerhalb
+  des Namespace in diesem Fenster.
+- DNS (separate Abfrage, 15:32–15:33Z): 6 Flüsse `ruphish-pg-1` →
+  kube-dns:53 (10.96.0.10 `TRACED` / 10.244.7.214 `FORWARDED`).
+- Drops clusterweit im Puffer: 1337, alle host→host
+  (`VLAN_FILTERED` 1335× auf mDNS:5353, `UNSUPPORTED_L3_PROTOCOL` 2×),
+  **null mit Beteiligung des Namespace `ruphish`**, lost_events 0.
+
+Deutung: Das Drop-Reporting ist nachweislich aktiv (1337 host-seitige
+Drops), das Ergebnis „keine Drops in `ruphish`“ ist also belastbar und
+kein fehlendes Feature. Die beobachteten Verbindungen entsprechen der
+gerenderten Policy (App→DB:5432, kube-dns:53); unerlaubter Egress aus
+`ruphish` wurde nicht beobachtet. Abgrenzung: nur Ringpuffer (etwa die
+letzten 40 s), kein historisches Fenster; Aufnahme 15:30–15:33Z.
+
+Belege: `~/ruphish-evidence/20261221T153100Z-hubble-acceptance/`
+(`hubble-ruphish-flows.json`, `hubble-dns-drops.json`, Abfrageskripte).
