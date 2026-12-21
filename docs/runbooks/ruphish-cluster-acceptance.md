@@ -446,3 +446,273 @@ Für Validierung `nix develop --command just validate` verwenden: dessen
 `scripts/ci/render-all.sh` erzeugt synthetische SOPS-Payloads mit einem
 temporären Testschlüssel. Die RBAC-Regressionstests rendern eine temporäre
 App-Kopie ohne Secret-Generator. Beides benötigt keine Produktionsschlüssel.
+
+## Fortsetzung 21.12.2026: Funktionstest und Storage-Kontrollmessung
+
+Live ausschließlich über den Read-only-MCP geprüft: ArgoCD Synced/Healthy,
+App 1/1 und CNPG 2/2 bereit, keine Pod-Neustarts, Archivierung erfolgreich,
+Tagesbackups bis 21.12. completed. Im Event-Zähler wurden 147 Readiness-503
+beobachtet; die Prozesslogs klassifizieren wiederholt `storage_timeout`
+nach ungefähr 1.000 ms. Der Zähler ist kein Downtime-/Verfügbarkeitsnachweis:
+Pod Ready blieb seit 14.12. bestehen. Ein aktueller HTTPS-Readiness-GET
+lieferte 200 und HSTS.
+
+### Zusätzlich gefundene persistente Belege
+
+- `~/ruphish-evidence/20261215T151946936638Z-post-restart-api.json`:
+  alter API-Zugang 401, neuer 200; Read-only, keine Responsewerte protokolliert.
+- `~/ruphish-evidence/20261217-bc3f71e95517-restore-acceptance.json`:
+  Restore technisch bestanden, alter Passwortzugang abgewiesen/neuer Login
+  erfolgreich durch den Nutzer bestätigt. Dieser menschliche Nachweis wurde
+  nicht nachträglich als automatisierter Passworttest ausgegeben.
+- `~/ruphish-evidence/20261217-bc3f71e95517-final-restore-report.json`:
+  eigene Wiederherstellungsressourcen bereinigt, Backups erhalten.
+
+### Frischer synthetischer Funktions- und CSRF-Test
+
+Über die echte angemeldete UI ausschließlich Gruppe `Abnahme synthetisch`
+mit genau `synthetic@example.test` geprüft. Neue Kampagne
+`Abnahme-2026-12-21-CSRF` (#2), bestehende Testvorlage und Landingpage
+ohne Formular, Öffnungstracking aus. Die Landingpage-Warnung über vom
+HTML-Parser korrigierte Struktur wurde anhand der harmlosen Vorschau
+`<h1>Synthetischer Test erfolgreich</h1>` geprüft.
+
+- Entwurf speichern/neu laden: PUT 200, Tracking bleibt aus.
+- Review bestätigt deaktivierten Mailer, Test-E-Mail-Button deaktiviert;
+  Kampagnenstart POST 200, keine Versandversuche.
+- Mit ausdrücklicher Incident-Freigabe temporärer Loopback-Port-Forward
+  zum Teilnehmerlistener. Abweichender Host-Port 18081 lieferte erwartbar
+  zunächst 404; mit dem konfigurierten Host `127.0.0.1:8081` Landingpage 200.
+- Neuer Klick: Event #4, Empfänger #2, `2026-12-21T06:02:04Z`, Quelle `public`,
+  nicht bearbeitet. UI und API zeigen genau einen Klick; CSV enthält denselben
+  Event/Empfänger/Zeitpunkt. Null Öffnungen, Übermittlungen oder Mailannahmen.
+- Authentifizierter PUT mit fehlendem bzw. ungültigem CSRF-Token jeweils
+  403 `AUTH_CSRF_INVALID`, bevor der ungültige leere Body verarbeitet wird.
+  Kein neuer Fremd-Origin-Negativtest durchgeführt.
+- Ausschließlich die eigene Testkampagne anschließend abgeschlossen:
+  API-Status `Completed`, Empfängerversand `cancelled`, Klickdaten erhalten.
+  Vorhandene Kampagne #1 unverändert; keine echten Empfänger importiert.
+
+Beleg:
+`~/ruphish-evidence/20261221-ui-click-csv-csrf-acceptance.json`.
+Zusätzliche Vorstufenberichte dokumentieren den jeweils damaligen Stand;
+der Klick-/CSV-Bericht ist der spätere vollständige Funktionsnachweis.
+Alle eigenen Browser-Tabs und Port-Forwards geschlossen.
+
+### Read-only-PostgreSQL-Kontrolle
+
+Der Nutzer hat für `ruphish-prod-abnahme` temporäre Port-Forwards und danach
+die Anlage des Diagnosebenutzers ausdrücklich freigegeben. Konto mit
+kurzer Passwortgültigkeit, ohne Superuser-/Rollen-/DB-Erstellungs-/Replikations-
+oder RLS-Bypass-Rechte, maximal zwei Verbindungen. Nur Schema-USAGE,
+SELECT auf die Settings-ID und `pg_read_all_stats`; keine Schreibrechte
+auf Anwendungstabellen, keine Schema-CREATE-Rechte. Messungen mit verifiziertem
+TLS 1.3 und READ ONLY. Passworteingabe über natives `psql \password`, nicht
+als Klartext-SQL oder Prozessargument; lokale Zugangsdaten nur geschützt
+außerhalb des Repositories und nach jedem Versuch entfernt.
+
+Das tatsächliche Anwendungsschema heißt `ruphish`, nicht `public`.
+Der erste Anlegeversuch wurde deshalb vollständig zurückgerollt.
+Danach störte ein Port-Forward-Reset beim Wechsel von DB-Verbindungen die
+Diagnose. Eine einzelne durchgehende Verbindung führte sämtliche SELECTs
+erfolgreich aus; eine Auswertungsstörung durch mehrzeiliges `json_agg` wurde
+zunächst lokal reproduziert und mit vier Parserfällen abgesichert.
+Fehlgeschlagene Läufe sind ausdrücklich keine PASS-Belege.
+
+Erfolgreicher Kontrolllauf:
+
+- Acht Settings-SELECTs: 0,886–1,262 ms.
+- Acht App-Verbindungen `idle`/`ClientRead` im beobachteten Moment.
+- Keine beobachteten Settings-Locks; DB-Zähler deadlocks/conflicts jeweils 0.
+- Settings-Primärschlüssel gültig und bereit.
+- Alle Diagnosekonten aus allen vier Versuchen nachweislich entfernt,
+  lokales Zugangsdatenverzeichnis leer und Port 15432 nicht mehr offen.
+
+Beleg: `~/ruphish-evidence/20261221T061524Z-readonly-db-diagnosis.json`.
+Dies misst nicht den SQLx-Pool der App und nicht dessen Netzwerkpfad.
+Der Port-Forward meldete auch nach dem erfolgreichen Clientlauf einen Reset;
+ein Zusammenhang mit den App-Timeouts ist **nicht** nachgewiesen.
+
+### Nächster Diagnose-Schritt, noch nicht ausgerollt
+
+[Freigegebener Phasenplan](../superpowers/plans/2026-12-21-ruphish-storage-phases.md):
+Patch `0007` ergänzt ausschließlich feste Phasen, monotone Dauern und
+numerische Pool-Momentaufnahmen. Akquise umfasst weiterhin SQLx-Ping und
+Verbindungsaufbau. Kein höherer Timeout und kein zusätzlicher Health-Poller.
+
+Gezielte Health-Tests wurden erst RED, dann GREEN beobachtet; anschließend
+225 native Tests in Application/HTTP/Adapters bestanden, 69 ignoriert
+ausdrücklich nicht als bestanden gezählt. 51 Ruphish-Python-Tests bestanden,
+einschließlich alter Artefaktprovenienz und geordnetem Patch-Stack-Preflight.
+Alle sieben Patches wurden erneut auf dem exakten Upstream angewendet;
+Health-Dateien und geprüfte Manifeste/Lockfiles entsprechen dem getesteten Stand.
+
+Das bisherige Build-Harness konnte überlappende Folgepatches nicht gemeinsam
+anwenden. Jetzt erfolgt die vollständige geordnete Vorprüfung in einer
+isolierten Sourcekopie, bevor die echte Buildquelle verändert wird.
+Ein Regressionstest weist nach, dass ein später inapplicabler Patch die
+Originalquelle unverändert lässt.
+
+Native Testbelege persistent unter `~/ruphish-evidence/20261221-pool-sql-tests/`.
+Disposable Compiler-Zwischenprodukte auf tmpfs sind keine Release-Artefakte.
+Zu diesem Zwischenstand fehlte noch ein vollständiger Quellbuild samt
+frischen Audits, Runtime-Scan und zwei Browser-Piloten. Anfangs lokal nur 3,8 GiB frei; alternativer bereits
+freigegebener Buildhost beim SSH-Preflight nicht erreichbar. Eine erneute
+Platzprüfung ergab inzwischen 35 GiB freien persistenten Speicher:
+Vollbuild lokal über das unveränderte `just ruphish-build` gestartet,
+Belege unter `~/ruphish-evidence/20261221-pool-sql-build/`.
+Laufendes Buildlog: `~/ruphish-evidence/20261221-pool-sql-tests/full-build.log`.
+Kein neues Image veröffentlicht, kein Deployment-Digest geändert.
+Readiness-Ursache, Hubble-/Switchover-Abnahme und separate Kampagnen-/
+SMTP-Freigaben bleiben offen.
+
+### Vollbuild und gezielter Runtime-Sicherheitsfix
+
+Vollständiger Quellbuild des Phasencodes: Source-Advisory-Gate bestanden,
+407 Rust-Tests und 118 UI-Artefakttests bestanden; 74 Rust-Tests ignoriert
+und ausdrücklich nicht als bestanden gezählt. Der erste Kandidat wurde
+nicht freigegeben: Runtime-HIGH CVE-2026-136270 in vier vorhandenen
+glibc-Paketen `2.44-r31`.
+
+Der Nutzer genehmigte ausdrücklich ausschließlich folgende Änderungen
+auf `2.44-r34`, keine Advisory-Ausnahme und keine anderen Dependency-Bumps:
+`glibc-2.44`, `glibc-2.44-locale-posix`, `ld-linux-2.44`,
+`libcrypt1-2.44`. Alle vier exakten Pakete waren im Wolfi-Repository
+verfügbar. Pin in `inputs.json`, eigener Runtime-Installationsschritt nach
+der unveränderten bisherigen Paketlayer und anschließendes erneuertes
+Paketinventory; Runner übergibt die Revision. Regression für den echten
+Bash-Runner zunächst RED, danach gesamte Python-Suite 52 PASS.
+
+Der korrigierte Vollbuild verwendet byteidentische Anwendungsbinary und
+den bereits erfolgreichen unveränderten nativen/UI-Testlayer weiter;
+die 407/118 Tests wurden dabei nicht als neu ausgeführt ausgegeben.
+Source-Audits erneut grün: Cargo 666 Pakete ohne Advisory-Diagnosen,
+Root-npm drei LOW, UI-npm null Befunde. Runtime 43 Pakete, null Befunde.
+Vollständiger Paketvergleich: **nur die vier genehmigten Revisionen geändert**,
+keine Pakete hinzugefügt/entfernt und keine anderen Versionsänderungen.
+
+- Image-ID:
+  `sha256:60f0f8b6171517f717dbda6acd9427ab71354e09ae59e7a7dbe2a36c821a4188`.
+- OCI-Manifestdigest:
+  `sha256:6f436987c8f0cafb5c79b1b2fe4fe50fd3cd350240cc41f46f81e545b6dbf78d`.
+- Archiv-SHA256:
+  `495395d929ffded7673830b4b58be5b3c908e321c22baa4073915af28f3dc719`,
+  unabhängig gegen das echte Archiv geprüft.
+- Belege: `~/ruphish-evidence/20261221-pool-sql-build-glibc-r34/`.
+
+Piloten #2 und #3 vollständig bestanden: jeweils 10/10 Pflichtfälle,
+11/11 Browser-Schritte, PostgreSQL-TLS, Auth/CSRF, Klick/CSV, Ersatz,
+Restore, eigenes Cleanup, null externe Sends. Image-ID, Source und alle
+sieben Patchidentitäten entsprechen exakt dem geprüften Artefakt.
+Belege: `~/ruphish-evidence/20261221-pool-sql-pilot-2/pilot.json`
+und `.../20261221-pool-sql-pilot-3/pilot.json`.
+
+Pilot #1 lief parallel zu #2 und scheiterte beim Browserstart mit
+`EACCES /e2e/flow.mjs`; sein `failure.json` bleibt erhalten,
+Cleanup bestätigt, **kein PASS**. Beide Aufrufe verwenden dieselbe
+Browser-Quelldatei mit privatem SELinux-`:Z`-Relabel. Solche Aufrufe
+sind daher nicht unabhängig parallelisierbar. Der neue Pilot #3 lief
+seriell nach #2 und bestand ohne Abschalten von SELinux oder anderer
+Schutzmaßnahmen. Kein App-Defekt aus diesem Harness-Zugriffsfehler abgeleitet.
+
+Der bisherige Build-Runner verwahrt Ausgabedateien erst nach erfolgreichem
+Gesamtgate; beim fehlgeschlagenen Runtime-Gate wurden die ursprünglichen
+JSON-Berichte durch temporäres Cleanup entfernt. Der identische lokale,
+unveröffentlichte Kandidat wurde deshalb in
+`~/ruphish-evidence/20261221-pool-sql-runtime-failure/` gesichert und
+diagnostisch erneut gescannt. Dies rekonstruiert nicht nachträglich einen
+erfolgreichen Release-Beleg; `failure.json` hält den ursprünglichen
+Fehlschlag und diese Grenze ausdrücklich fest.
+
+Zusätzlicher unabhängiger Review bestätigte Runtime-Pinning, Paketdelta,
+Image-/Archiv-/Sourceidentität und beide erfolgreichen Piloten ohne Funde.
+
+### Veröffentlichung und Rollout-Freigabe 21.12.2026
+
+Der Nutzer hat für `ruphish-prod-abnahme` Veröffentlichung, PR, GitOps-
+Rollout nach grüner CI/Review, den kontrollierten CNPG-Switchover
+`ruphish-pg-1 → ruphish-pg-2` mit Datenerhalt-/Recovery-Prüfung sowie den
+lesenden Hubble-Nachweis freigegeben — **kein SMTP, keine echten
+Empfänger, keine öffentliche Landingpage**. Kein pauschaler
+Produktions-PASS.
+
+Das unveränderte geprüfte OCI-Archiv (SHA256
+`495395d929ffded7673830b4b58be5b3c908e321c22baa4073915af28f3dc719`) wurde
+um 14:02:32–14:02:41Z mit `--preserve-digests` unter neuem, vorher als
+nicht vorhanden geprüftem Tag veröffentlicht:
+
+`registry.jit-creatives.de/jit/container-rebuilds/ruphish:git-9a7862819653-phase-60f0f8b61715@sha256:6f436987c8f0cafb5c79b1b2fe4fe50fd3cd350240cc41f46f81e545b6dbf78d`
+
+Der alte Tag `git-9a7862819653-diag-0d4d640ec7af` wurde nicht
+überschrieben. Registry-Digest über das Tag und Digest-Pull über den
+erwarteten Digest entsprechen dem lokal geprüften OCI-Manifestdigest;
+Config = Image-ID `60f0f8b6…`. Nicht signiert. Temporäre Registry-Authdatei
+entfernt. Secret-freier Veröffentlichungsreport:
+`~/ruphish-evidence/20261221T140232857974907Z-registry-publication-phase/report.json`.
+
+Der PR ändert ausschließlich den Deployment-Image-Pin (Tag + Digest) und
+die Dokumentation. Bootstrap-Secret, Probes, Mailer-Deaktivierung,
+Network-Policy und CNPG-Definition bleiben unverändert. **Merge ist der
+Rollout** (Recreate-Strategie, kurze interne Unterbrechung). Danach folgen
+Post-Rollout-Prüfung, geplanter Switchover und Hubble-Nachweis als eigene
+Abnahmeschritte.
+
+### Geplanter Switchover: Durchführung nach dem Rollout
+
+Umfang (ausdrücklich freigegeben): kontrollierter geplanter Switchover
+`ruphish-pg-1 → ruphish-pg-2` — Nachweis, dass der SQLx-Pool des
+Phasendiagnose-Builds die DB-Pause ohne App-Neustart übersteht und die
+Datenerhalt bleibt. Keine Manifest-Änderung; Operator-Operation mit
+Inzident-schreibzugriff (kubectl-Kontext `k-ha`), nur diese eine Mutation.
+
+Voraussetzungen (read-only, vorab dokumentieren):
+
+- Cluster `Cluster in healthy state`, 2/2 ready, Primary `ruphish-pg-1`,
+  beide PVCs gesund, `ContinuousArchiving` und `LastBackupSucceeded`
+- `systemID`, `timelineID`, `currentPrimary`, WAL-Standpunkte beider
+  Instanzen protokollieren
+
+Durchführung:
+
+1. WAL-Standpunkte/Timeline beider Instanzen lesend erfassen.
+2. Promotion wie vom Operator vorgesehen (identisch zu
+   `kubectl cnpg promote`, die im Cluster nicht installiert ist):
+   Status-Subresource-Patch mit `targetPrimary: ruphish-pg-2`,
+   `targetPrimaryTimestamp`, `phase: "Switchover in progress"` und
+   `phaseReason`.
+3. Beobachten: alter Primary führt Checkpoint und ordentlichen Shutdown
+   aus (CNPG-Design, `switchoverDelay` Default 3600 s, für diese kleine DB
+   deutlich kürzer), neue Primary wird promoted, Timeline +1, alter
+   Primary rejoint als Standby.
+
+Abnahmekriterien:
+
+- `currentPrimary: ruphish-pg-2`, `systemID` unverändert, Timeline 2,
+  2/2 ready
+- App: **kein neuer App-Pod-Neustart**, Readiness bleibt bestehen;
+  Phasen-Diagnose-Logs zeigen Pool-Akquise-/SQL-Erwartungen über das
+  Ausfallfenster (kein `storage_timeout`-Erstschub allein durch den
+  Switchover)
+- Datenerhalt: temporäres Read-only-Diagnosekonto wie 21.12. (nur
+  Schema-USAGE/SELECT, kurzlebig, danach entfernt) vergleicht
+  Kampagnen-/Event-/Empfänger-Zählung und einen Marker vor/nach
+- WAL-Archivierung läuft auf dem neuen Primary fort; nächstes Backup
+  `completed`
+
+Rückbau/Rollback: Solange die neue Primary noch **nicht** promoted ist,
+kann der Switchover mit derselben Mechanik auf `targetPrimary:
+ruphish-pg-1` zurückgesetzt werden (Semantik von `promote --force` auf die
+aktuelle Primary). Nach vollzogenem Switchover ist `ruphish-pg-2`
+Primary; ein Zurückwechseln wäre ein zweiter Switchover, keine
+Rückrollung.
+
+### Hubble-Nachweis: Durchführung nach dem Rollout
+
+Read-only-Nachweis für `Hubble-Flüsse und Drops beobachten`: temporärer
+Loopback-Port-Forward auf `kube-system/hubble-relay` (80), Hubble-API
+lesend abfragen (Flüsse/Drops des Namespace `ruphish`), danach
+Port-Forward schließen. Die gerenderte CiliumNetworkPolicy ist kein
+Wirksamkeitsnachweis; der Nachweis besteht aus beobachteten Flüssen
+(App↔DB:5432, kube-dns) und fehlenden unerlaubten Egress-Flüssen/Drops
+mit plausibler Begründung. Ohne Hubble-API-Zugriff: Schritt offen lassen,
+nicht mit der gerenderten Policy verwechseln.

@@ -6,6 +6,9 @@ Format und Kriterien: siehe AGENTS.md → „Operational Learnings".
 - [Ruphish: Quellbuild und lokaler Pilot](ruphish-source-build-and-local-pilot.md) —
   getrennte Cargo/npm/OS-Abdeckung, nachvollziehbare Sicherheits-Patches,
   minimale geprüfte Runtime und Run-Label-sicheres Cleanup bei Abbruch.
+- [Ruphish: geordneter Sourcepatch-Preflight](ruphish-ordered-source-patch-stack.md) —
+  abhängige Folgepatches zuerst in einer isolierten Kopie prüfen;
+  ein späterer Fehler darf die Buildquelle nicht teilweise verändern.
 
 - [Talos: sichere Drains und Homelab-Learnings](talos-upgrade-drain-safety.md) —
   SUC ohne Self-Block, echte Recovery-Pausen, CNPG-/Webhook-Gates und getrennte

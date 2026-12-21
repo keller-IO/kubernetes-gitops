@@ -3,8 +3,10 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+import tempfile
 
 
 def apply_patches(source, recipe):
@@ -21,13 +23,26 @@ def apply_patches(source, recipe):
             raise ValueError(f"Source patch checksum mismatch: {path.name}")
         paths.append(str(path))
     if paths:
-        for args in (["--check"], []):
-            result = subprocess.run(
-                ["git", "-C", str(source), "apply", *args, *paths],
-                text=True, capture_output=True, check=False,
+        def apply_ordered(directory):
+            for path in paths:
+                result = subprocess.run(
+                    ["git", "-C", str(directory), "apply", path],
+                    text=True, capture_output=True, check=False,
+                )
+                if result.returncode:
+                    raise ValueError(
+                        f"Cannot apply approved source patch: {result.stderr.strip()}")
+
+        # A later patch may use lines added by an earlier patch. Check the
+        # complete ordered stack away from the real source before modifying it.
+        with tempfile.TemporaryDirectory(prefix="ruphish-patch-preflight-") as directory:
+            trial = Path(directory) / "source"
+            shutil.copytree(
+                source, trial, symlinks=True,
+                ignore=shutil.ignore_patterns(".git", "target", "node_modules"),
             )
-            if result.returncode:
-                raise ValueError(f"Cannot apply approved source patch: {result.stderr.strip()}")
+            apply_ordered(trial)
+            apply_ordered(source)
     return manifest
 
 

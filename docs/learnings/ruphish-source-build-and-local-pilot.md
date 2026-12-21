@@ -125,3 +125,43 @@ Gründe offen ausweisen; den eigenen isolierten PostgreSQL-Pilot nicht damit
 ersetzen. Lokaler Dump/Restore ist wiederum kein CNPG-/Garage-Backupnachweis.
 
 Nachbau und aktueller Abnahmestand: [Runbook](../runbooks/ruphish-pilot.md).
+
+## Alte Runtime-Layer und neue glibc-Advisory (21.12.2026)
+
+Der Phasenbuild bestand 407 Rust-/118 UI-Tests, scheiterte anschließend
+aber an Runtime-HIGH CVE-2026-136270 in vier glibc-Paketen `2.44-r31`.
+Ein gecachter Installationslayer bleibt zeitlich alt, auch wenn heute ein
+neues Anwendungsbinary hineinkopiert wird. Die frische Trivy-Datenbank
+blockierte den Kandidaten richtig.
+
+Mit ausdrücklicher Freigabe ausschließlich die vier vorhandenen
+glibc-Pakete auf `2.44-r34` angehoben, die ursprüngliche Paketlayer
+beibehalten und das Inventory nach dem Update neu erzeugt. Tatsächlicher
+Vergleich beider 43-Paket-Inventare: nur diese vier Revisionen geändert.
+Keine Advisory-Ausnahme; korrigierter Runtime-Scan null Befunde.
+Der Regressionstest
+`test_build_passes_approved_glibc_revision_to_container_recipe` führt den
+echten Bash-Runner bis zur isolierten Containergrenze aus und verhindert,
+dass der freigegebene Pin nicht an die Runtime-Rezeptur weitergegeben wird.
+Er gehört zu `just test`; die bestehende HIGH-/CRITICAL-Gate-Regression bleibt.
+
+Der Runner exportiert Berichte derzeit erst nach erfolgreichem Gesamtgate.
+Bei diesem Fehler wurden temporäre JSON-Berichte daher gelöscht; der
+identische unveröffentlichte Kandidat wurde aus seiner Image-ID gesichert
+und diagnostisch neu gescannt. Ein solcher Rescan ist kein nachträglicher
+Erfolgsbeleg für den abgebrochenen Build. Laufstatus und fehlende Original-
+berichte ausdrücklich dokumentieren, keine alten erfolgreichen Belege ersetzen.
+
+## Browser-Piloten sind nicht unabhängig parallel (21.12.2026)
+
+Zwei Aufrufe desselben Checkouts mounten dieselbe `browser_flow.mjs` mit
+privatem SELinux-`:Z`. Ein paralleler Pilot scheiterte mit `EACCES`
+beim Öffnen der Datei; der andere bestand. Ein neuer serieller Lauf danach
+bestand ohne Sicherheitslockerung. Ein gemeinsamer Quelldateipfad ist trotz
+verschiedener Runlabels also eine geteilte Hostressource.
+
+Die beiden vollständigen Abnahmeläufe nacheinander ausführen. Für spätere
+echte Parallelisierung wären getrennte laufbezogene Scriptkopien nötig,
+nicht das Abschalten von SELinux. Der fehlgeschlagene Lauf bleibt sichtbar
+und wird nicht gezählt; die existierenden Runlabel-/Cleanup-Regressionen
+sichern weiterhin ausschließlich die jeweils eigenen Ressourcen ab.

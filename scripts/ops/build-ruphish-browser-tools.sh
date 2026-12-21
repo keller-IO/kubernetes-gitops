@@ -18,7 +18,8 @@ if [[ "$(findmnt -no FSTYPE -T "$output")" == tmpfs ]]; then
   printf 'Destination is tmpfs; evidence would not survive a reboot: %s\n' "$output" >&2
   exit 1
 fi
-work="$(mktemp -d /tmp/opencode/ruphish-browser.XXXXXX)"
+# Portable work dir: CI runners lack machine-specific temp dirs.
+work="$(mktemp -d "${TMPDIR:-/tmp}/ruphish-browser.XXXXXX")"
 trap 'rm -rf -- "$work"' EXIT
 source_ref="$(<"$recipe/source-ref.txt")"
 inputs="$recipe/browser-inputs.json"

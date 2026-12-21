@@ -146,3 +146,41 @@ preservation of all other fixture fields/files; old artifacts without this
 patch must fail source provenance. The existing fresh audits, full source/
 runtime gates and both browser-inclusive pilots remain required. This is not
 a readiness-cause fix or rollout authorization.
+
+## 0007-storage-phase-diagnostics.patch
+
+Approved by Ingo on 21.12.2026:
+[design](../../../docs/superpowers/specs/2026-12-21-ruphish-storage-phases-design.md),
+[plan](../../../docs/superpowers/plans/2026-12-21-ruphish-storage-phases.md).
+Applies after patches 0001–0006; no dependency, lockfile or query changes.
+
+Adds optional provider diagnostics to the existing storage health interface.
+PostgreSQL acquires the same SQLx pool connection explicitly, then executes
+the same singleton-ID query. Acquisition includes SQLx ping and connection
+setup; those subphases remain indistinguishable. SQLite/MySQL and storage
+implementations without diagnostics keep their original check behavior.
+
+Each probe owns its monotonic progress; cancellation drops the checked
+future but leaves the current stage available to the readiness report.
+The one-second deadline still includes acquisition and SQL, the semaphore
+is still non-queueing, and the startup/overlap/schema/drain/HTTP contracts
+remain unchanged. Failure logs add only `storage_phase` (`unclassified`,
+`pool_acquire`, `sql_query`), optional `acquire_ms`/`sql_ms`, and optional
+numeric `pool_size`/`pool_idle`. Pool counters are sampled independently
+after the check and cannot establish client permit availability.
+Successful probes and liveness still do not log; no SQL/error text,
+connection details, credentials or participant values are recorded.
+
+Controlled Tokio tests cover acquisition versus SQL timeout at the exact
+original deadline, cancellation in both phases and independent progress on
+the next probe, legacy-provider fallback and the exact structured-log field
+allowlist. An additional real SQLx closed-PostgreSQL-pool test verifies
+acquisition failure before SQL without contacting any database. Existing
+HTTP cancellation/drain/HEAD/method/schema tests remain in force.
+
+The source gate rejects old artifacts lacking patch 0007; the patch scope
+regression restricts changes to the three health source files. Targeted
+tests are not a release gate substitute: a fresh full build, all source
+and runtime audits, two complete browser-inclusive PostgreSQL pilots and
+review are required before publication or any deployment digest change.
+This is diagnostic instrumentation, not a proven readiness-cause fix.

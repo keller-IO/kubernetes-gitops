@@ -34,10 +34,12 @@ spec:
         - name: gitlab-registry
       containers:
         - name: ruphish
-          # Diagnose-Artefakt mit sechs gepinnten Source-Patches, Fullbuild und
-          # zweimal 10/10 Pilot; unveraendert gepusht am 13.12.2026.
+          # Phasendiagnose-Artefakt: sieben gepinnte Source-Patches (0007
+          # Storage-Phasen), Fullbuild, glibc-2.44-r34-Runtimefix, zwei
+          # komplette Piloten 10/10. Gepusht 21.12.2026, Digest
+          # unveraendert (preserve-digests).
           # Nachweise: docs/runbooks/ruphish-cluster-acceptance.md
-          image: registry.jit-creatives.de/jit/container-rebuilds/ruphish:git-9a7862819653-diag-0d4d640ec7af@sha256:0d4d640ec7af0f905ec676877f1323abfa3059b922af154009315f53df9a6398
+          image: registry.jit-creatives.de/jit/container-rebuilds/ruphish:git-9a7862819653-phase-60f0f8b61715@sha256:6f436987c8f0cafb5c79b1b2fe4fe50fd3cd350240cc41f46f81e545b6dbf78d
           imagePullPolicy: IfNotPresent
           args: ["--config", "/etc/ruphish/config.json", "--disable-mailer"]
           env:
