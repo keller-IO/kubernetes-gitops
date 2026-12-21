@@ -656,3 +656,63 @@ Network-Policy und CNPG-Definition bleiben unverändert. **Merge ist der
 Rollout** (Recreate-Strategie, kurze interne Unterbrechung). Danach folgen
 Post-Rollout-Prüfung, geplanter Switchover und Hubble-Nachweis als eigene
 Abnahmeschritte.
+
+### Geplanter Switchover: Durchführung nach dem Rollout
+
+Umfang (ausdrücklich freigegeben): kontrollierter geplanter Switchover
+`ruphish-pg-1 → ruphish-pg-2` — Nachweis, dass der SQLx-Pool des
+Phasendiagnose-Builds die DB-Pause ohne App-Neustart übersteht und die
+Datenerhalt bleibt. Keine Manifest-Änderung; Operator-Operation mit
+Inzident-schreibzugriff (kubectl-Kontext `k-ha`), nur diese eine Mutation.
+
+Voraussetzungen (read-only, vorab dokumentieren):
+
+- Cluster `Cluster in healthy state`, 2/2 ready, Primary `ruphish-pg-1`,
+  beide PVCs gesund, `ContinuousArchiving` und `LastBackupSucceeded`
+- `systemID`, `timelineID`, `currentPrimary`, WAL-Standpunkte beider
+  Instanzen protokollieren
+
+Durchführung:
+
+1. WAL-Standpunkte/Timeline beider Instanzen lesend erfassen.
+2. Promotion wie vom Operator vorgesehen (identisch zu
+   `kubectl cnpg promote`, die im Cluster nicht installiert ist):
+   Status-Subresource-Patch mit `targetPrimary: ruphish-pg-2`,
+   `targetPrimaryTimestamp`, `phase: "Switchover in progress"` und
+   `phaseReason`.
+3. Beobachten: alter Primary führt Checkpoint und ordentlichen Shutdown
+   aus (CNPG-Design, `switchoverDelay` Default 3600 s, für diese kleine DB
+   deutlich kürzer), neue Primary wird promoted, Timeline +1, alter
+   Primary rejoint als Standby.
+
+Abnahmekriterien:
+
+- `currentPrimary: ruphish-pg-2`, `systemID` unverändert, Timeline 2,
+  2/2 ready
+- App: **kein neuer App-Pod-Neustart**, Readiness bleibt bestehen;
+  Phasen-Diagnose-Logs zeigen Pool-Akquise-/SQL-Erwartungen über das
+  Ausfallfenster (kein `storage_timeout`-Erstschub allein durch den
+  Switchover)
+- Datenerhalt: temporäres Read-only-Diagnosekonto wie 21.12. (nur
+  Schema-USAGE/SELECT, kurzlebig, danach entfernt) vergleicht
+  Kampagnen-/Event-/Empfänger-Zählung und einen Marker vor/nach
+- WAL-Archivierung läuft auf dem neuen Primary fort; nächstes Backup
+  `completed`
+
+Rückbau/Rollback: Solange die neue Primary noch **nicht** promoted ist,
+kann der Switchover mit derselben Mechanik auf `targetPrimary:
+ruphish-pg-1` zurückgesetzt werden (Semantik von `promote --force` auf die
+aktuelle Primary). Nach vollzogenem Switchover ist `ruphish-pg-2`
+Primary; ein Zurückwechseln wäre ein zweiter Switchover, keine
+Rückrollung.
+
+### Hubble-Nachweis: Durchführung nach dem Rollout
+
+Read-only-Nachweis für `Hubble-Flüsse und Drops beobachten`: temporärer
+Loopback-Port-Forward auf `kube-system/hubble-relay` (80), Hubble-API
+lesend abfragen (Flüsse/Drops des Namespace `ruphish`), danach
+Port-Forward schließen. Die gerenderte CiliumNetworkPolicy ist kein
+Wirksamkeitsnachweis; der Nachweis besteht aus beobachteten Flüssen
+(App↔DB:5432, kube-dns) und fehlenden unerlaubten Egress-Flüssen/Drops
+mit plausibler Begründung. Ohne Hubble-API-Zugriff: Schritt offen lassen,
+nicht mit der gerenderten Policy verwechseln.
