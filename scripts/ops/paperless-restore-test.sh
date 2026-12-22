@@ -31,7 +31,7 @@ restore_dir="${RESTORE_DIR:-/srv/restore}"
 # Muss die Version sein, mit der exportiert wurde (seit 05.12.2026: 3.5.1).
 paperless_image="${PAPERLESS_IMAGE:-ghcr.io/paperless-ngx/paperless-ngx:3.5.1}"
 pg_image="${PG_IMAGE:-postgres:17}"
-valkey_image="${VALKEY_IMAGE:-valkey/valkey:9.2-alpine}"
+valkey_image="${VALKEY_IMAGE:-valkey/valkey:9.2.2-alpine}"
 net=paperless-restore
 db_ctr=paperless-restore-db
 redis_ctr=paperless-restore-redis

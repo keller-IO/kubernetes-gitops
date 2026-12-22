@@ -191,6 +191,15 @@ section "Rails migration jobs set a lock_timeout"
 ./scripts/ci/check-migration-lock-timeout.sh \
   || report "db:migrate job(s) without lock_timeout (Mastodon outage 2026-10-23, docs/learnings/mastodon-migration-lock-stau.md)"
 
+section "Shared scripts must not hardcode host-specific temp dirs"
+# CI runners lack machine-specific dirs like the local host's pre-created
+# /tmp/opencode; a hardcoded mktemp template breaks the PR validate job.
+matches="$(grep -RInE 'mktemp[[:space:]].*(/tmp/opencode|/home/|/Users/)' scripts || true)"
+if [[ -n "$matches" ]]; then
+  printf '%s\n' "$matches"
+  report "found host-specific temp dir in shared scripts (docs/learnings/ci-host-specific-tmp-dirs.md)"
+fi
+
 if ((fail != 0)); then
   printf '\nGuardrail checks failed.\n' >&2
   exit 1

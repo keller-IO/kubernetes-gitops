@@ -24,12 +24,17 @@
     {
       "file": "patches/0006-serde-family-1.0.230.patch",
       "sha256": "dfd00291213229951c1b1c2ef60b90ab9545dfc67a7b1e16cab2b9a42b066eb5"
+    },
+    {
+      "file": "patches/0007-storage-phase-diagnostics.patch",
+      "sha256": "211fee95c1933cbc1ecdb17b221d3be3d2dc2f42463d3ce90fa0e3554164abcb"
     }
   ],
   "rust": "docker.io/library/rust:1.99.1-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c",
   "node": "docker.io/library/node:26.8.1-bookworm@sha256:9f94d34c787165dca03b74e5bf9c3bf90e8de79b19aa3d87fe1fa1694bf75c89",
   "runtime": "cgr.dev/chainguard/wolfi-base@sha256:37b0731176b66bf79b928f00b7f0c650d18c633a862ac6b131eef58d2072e709",
   "runtime_packages": {
+    "glibc": "2.44-r34",
     "ca_certificates_bundle": "20261020-r1",
     "curl": "8.23.0-r5",
     "libgcc": "16.2.0-r5"

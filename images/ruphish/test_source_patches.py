@@ -5,6 +5,7 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import tomllib
 import unittest
@@ -115,6 +116,27 @@ dependencies = [
 
 
 class SourcePatchTests(unittest.TestCase):
+    def test_storage_phase_patch_is_pinned_and_confined_to_health_sources(self):
+        recipe = Path(__file__).parent
+        entries = [
+            entry for entry in json.loads(
+                (recipe / "inputs.json").read_text())["source_patches"]
+            if entry["file"] == "patches/0007-storage-phase-diagnostics.patch"
+        ]
+        self.assertEqual(len(entries), 1, "Storage phase patch must be pinned")
+        patch = recipe / entries[0]["file"]
+        self.assertEqual(
+            entries[0]["sha256"], hashlib.sha256(patch.read_bytes()).hexdigest())
+        result = subprocess.run(
+            ["git", "apply", "--numstat", str(patch.resolve())],
+            text=True, capture_output=True, check=True,
+        )
+        self.assertEqual(sorted(line.split("\t", 2)[2] for line in result.stdout.splitlines()), [
+            "crates/ruphish-adapters/src/database/health.rs",
+            "crates/ruphish-application/src/health.rs",
+            "crates/ruphish-http/src/health.rs",
+        ])
+
     def test_approved_serde_patch_changes_only_three_locked_identities(self):
         actual_recipe = Path(__file__).parent
         entries = [
@@ -201,6 +223,37 @@ class SourcePatchTests(unittest.TestCase):
             source, recipe, manifest = self.fixture(directory)
             self.assertEqual(manifest, self.apply(source, recipe))
             self.assertEqual("new\n", (source / "message").read_text())
+
+    def test_ordered_overlapping_patches_apply_in_manifest_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, recipe, manifest = self.fixture(directory)
+            second = PATCH.replace("-old\n+new\n", "-new\n+newer\n")
+            (recipe / "patches/second.patch").write_text(second)
+            manifest.append({
+                "file": "patches/second.patch",
+                "sha256": hashlib.sha256(second.encode()).hexdigest(),
+            })
+            (recipe / "inputs.json").write_text(json.dumps({"source_patches": manifest}))
+            try:
+                applied = self.apply(source, recipe)
+            except ValueError as error:
+                self.fail(f"Ordered valid patches were rejected: {error}")
+            self.assertEqual(manifest, applied)
+            self.assertEqual("newer\n", (source / "message").read_text())
+
+    def test_later_patch_preflight_failure_preserves_entire_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, recipe, manifest = self.fixture(directory)
+            second = PATCH.replace("-old\n+new\n", "-absent\n+newer\n")
+            (recipe / "patches/second.patch").write_text(second)
+            manifest.append({
+                "file": "patches/second.patch",
+                "sha256": hashlib.sha256(second.encode()).hexdigest(),
+            })
+            (recipe / "inputs.json").write_text(json.dumps({"source_patches": manifest}))
+            with self.assertRaises(ValueError):
+                self.apply(source, recipe)
+            self.assertEqual("old\n", (source / "message").read_text())
 
     def test_tampered_patch_is_rejected_before_source_changes(self):
         with tempfile.TemporaryDirectory() as directory:

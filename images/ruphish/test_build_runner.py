@@ -13,6 +13,48 @@ SCRIPT = ROOT / "scripts/ops/build-ruphish-pilot.sh"
 
 
 class BuildRunnerTests(unittest.TestCase):
+    def test_build_passes_approved_glibc_revision_to_container_recipe(self):
+        # Exercise the real runner up to its first container boundary. Git
+        # fetch/apply and mount discovery are isolated external setup here;
+        # patch replay and the real tmpfs guard have their own regressions.
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            bin_directory = directory / "bin"
+            bin_directory.mkdir()
+            for name in (
+                "bash", "dirname", "mkdir", "realpath", "mktemp", "cat",
+                "rm", "jq", "find", "cp", "python3",
+            ):
+                (bin_directory / name).symlink_to(shutil.which(name))
+            bash = shutil.which("bash")
+            scripts = {
+                "findmnt": "printf 'ext4\\n'\n",
+                "git": (
+                    "if [[ \"$*\" == *'rev-parse HEAD'* ]]; then\n"
+                    "  printf '9a78628196533f7e09301a16f8133f4e9b73b3ca\\n'\n"
+                    "fi\n"
+                ),
+                "podman": "printf '%s\\0' \"$@\" > \"$ARG_LOG\"\nexit 78\n",
+            }
+            for name, body in scripts.items():
+                path = bin_directory / name
+                path.write_text(f"#!{bash}\nset -euo pipefail\n{body}")
+                path.chmod(0o755)
+            arguments = directory / "container-arguments"
+            environment = dict(
+                os.environ, PATH=str(bin_directory), ARG_LOG=str(arguments),
+                PYTHONDONTWRITEBYTECODE="1",
+            )
+            result = subprocess.run(
+                [bash, str(SCRIPT), str(directory / "evidence")],
+                env=environment, capture_output=True, text=True, timeout=10,
+                check=False,
+            )
+            self.assertEqual(78, result.returncode, result.stderr)
+            args = arguments.read_bytes().decode().rstrip("\0").split("\0")
+            self.assertEqual("build", args[0])
+            self.assertIn("GLIBC_VERSION=2.44-r34", args)
+
     def run_script(self, directory, target):
         # A real shell/filesystem, but no git/podman available: safety checks
         # must reject the input before any source fetch or container command.

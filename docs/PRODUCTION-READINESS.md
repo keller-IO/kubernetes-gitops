@@ -159,6 +159,69 @@ Schnellstart-Checkliste (Reihenfolge):
   Recreate-Rollout aus. Alle produktiven Restart-/Login-/Readiness-/
   Restore-/Switchover-Gates bleiben offen.
 
+- 21.12.2026, Abnahme fortgesetzt: Live ArgoCD Synced/Healthy, App 1/1,
+  CNPG 2/2, WAL-Archivierung und Tagesbackups bis 21.12. erfolgreich.
+  Persistente bisher nicht eingecheckte Belege bestätigen API-Negativtests
+  nach Restart (15.12.) und physischen Restore samt menschlich bestätigten
+  Passworttests/Bereinigung (17.12.). Frische synthetische UI-Anlage,
+  CSRF-Negativtests, Klick und CSV-Korrelation bestanden; nur eigene
+  Testkampagne #2 anschließend abgeschlossen, kein Versand ausgelöst.
+  Read-only-DB-Kontrolle: acht Settings-SELECTs 0,886–1,262 ms; kein
+  Ursachenbeweis gegen die weiter beobachteten App-Storage-Timeouts.
+  Temporäre Diagnosekonten/Zugangsdaten/Tunnel vollständig entfernt.
+  Genehmigter Phasenpatch `0007` trennt Pool-Akquise und SQL bei gleicher
+  1-s-Deadline. Native Tests der drei betroffenen Crates: 225 bestanden,
+  69 ausdrücklich ignoriert/nicht bestanden; Ruphish-Python: 51 bestanden.
+  Vollbuild: 407 Rust-/118 UI-Tests bestanden, 74 Rust-Tests ignoriert.
+  Erstes Runtime-Gate blockierte CVE-2026-136270 in vier glibc-Paketen
+  `2.44-r31`; gezielter Fix auf `2.44-r34` ausdrücklich freigegeben.
+  Paketvergleich: ausschließlich diese vier Änderungen, weiterhin 43 Pakete.
+  Korrigiertes Artefakt besteht Source-/Runtime-Gates (Runtime 0 Befunde;
+  Root-npm 3 LOW). Unveränderten nativen/UI-Testlayer wiederverwendet.
+  Zwei vollständige Piloten (#2/#3) je 10/10 mit 11/11 Browser-Schritten,
+  Restore und Cleanup bestanden; ein paralleler Lauf #1 mit Browser-Mount-
+  EACCES bleibt ausdrücklich fehlgeschlagen und wird nicht mitgezählt.
+  Lokaler OCI-Digest `sha256:6f436987c8f0cafb5c79b1b2fe4fe50fd3cd350240cc41f46f81e545b6dbf78d`,
+  Archiv-SHA256 geprüft. **Noch keine Veröffentlichung oder Image-Umstellung.**
+  Readiness-Ursache, Hubble und Switchover bleiben offen; keine Produktions-,
+  Kampagnen- oder SMTP-Freigabe.
+  [Belege und Grenzen](runbooks/ruphish-cluster-acceptance.md#fortsetzung-21122026-funktionstest-und-storage-kontrollmessung).
+
+- 21.12.2026, Veröffentlichung und Rollout-Freigabe: Der Nutzer hat für
+  `ruphish-prod-abnahme` Veröffentlichung, PR, GitOps-Rollout nach grüner
+  CI/Review sowie den kontrollierten CNPG-Switchover mit Datenerhalt- und
+  Recovery-Prüfung und den lesenden Hubble-Nachweis freigegeben — kein
+  SMTP, keine echten Empfänger, keine öffentliche Landingpage. Das geprüfte
+  OCI-Archiv wurde unter neuem Tag
+  `git-9a7862819653-phase-60f0f8b61715` mit `--preserve-digests`
+  veröffentlicht; Registry-Digest und Tag-Auflösung entsprechen dem lokalen
+  Manifestdigest, alter Tag unverändert, nicht signiert, temporäre
+  Registry-Auth entfernt. Deployment-Pin im PR auf den neuen Digest.
+  **Merge ist der Rollout** (Recreate, kurze interne Unterbrechung).
+  Readiness-Ursache, Switchover- und Hubble-Abnahme bleiben danach offen.
+
+- 21.12.2026, Rollout, Switchover und Hubble abgeschlossen: PR #595 nach
+  grüner CI per Merge-Queue gemerged (14:42:25Z); ArgoCD synchronisierte,
+  Recreate-Rollout auf Digest `6f436987…` (Pod Ready, 0 Restarts,
+  Readiness 200 in 8,4 ms intern). Phasen-Diagnose aktiv
+  (`storage_phase`, `pool_size`, `pool_idle`). Kontrollierter CNPG-
+  Switchover `ruphish-pg-1 → ruphish-pg-2` PASS: Promotion in 16 s,
+  Timeline 2, `systemID` unverändert, kein App-Pod-Neustart, genau ein
+  Readiness-503 klassifiziert als `pool_acquire` (4 ms) mit Erholung
+  im nächsten Probe-Intervall, Datenerhalt per Read-only-SQL belegt
+  (Kampagnen/Events/Groups unverändert), WAL-Archivierung auf neuer
+  Primary fortgesetzt. Hubble read-only PASS: 234 Flüsse im Namespace
+  sämtlich FORWARDED (App→neue Primary:5432, Replikation), Egress nur
+  kube-dns:53 beobachtet, null Drops mit `ruphish`-Beteiligung bei
+  aktivem Drop-Reporting (1337 host-seitig im Puffer). Tagesbackup 22.12.
+  02:40Z auf neuer Primary PASS (Backup `ruphish-pg-20261222024000`
+  completed auf `ruphish-pg-2`, endWal Timeline 2 archiviert).
+  **Noch offen:** Readiness-Ursache
+  (`storage_timeout` bleibt zu beobachten), externes 403/Allowlist,
+  Cookie-Härtung, Credential-Rotation, physischer Restore.
+  Keine Produktions-, Kampagnen- oder SMTP-Freigabe.
+  [Ergebnisse und Belege](runbooks/ruphish-cluster-acceptance.md#ergebnisse-21122026-rollout-switchover-hubble).
+
 ## 1. Bootstrap & Talos
 
 **Autoupdate (18.10.2026):** SUC und zielnode-bezogenes Prepare sind implementiert,

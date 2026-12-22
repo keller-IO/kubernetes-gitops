@@ -10,7 +10,7 @@ spec:
     matchLabels:
       app.kubernetes.io/name: ruphish
   ingress:
-    # Admin-UI nur ueber den Ingress-Controller. Port-Forward zum Phish-Listener
+    # Admin-UI und Phish-Listener nur ueber den Ingress-Controller. Port-Forward
     # laeuft ueber den Kubelet in den Pod-Namespace und braucht keine Regel.
     - fromEndpoints:
         - matchLabels:
@@ -20,6 +20,8 @@ spec:
       toPorts:
         - ports:
             - port: "3333"
+              protocol: TCP
+            - port: "8081"
               protocol: TCP
     # Kubelet-Probes kommen vom Host.
     - fromEntities:
@@ -49,4 +51,14 @@ spec:
       toPorts:
         - ports:
             - port: "5432"
+              protocol: TCP
+    # Erste Kampagne (Design 2026-12-22): SMTP-Submission ausschliesslich
+    # zu mail05 (mail.jit-creatives.de -> 87.191.135.42:587, STARTTLS mit
+    # Lets-Encrypt-Zertifikat fuer diesen Namen). Kein weiteres Internet-
+    # Egress; das Ziel ist als oeffentliche IP von der App-Policy erlaubt.
+    - toCIDR:
+        - 87.191.135.42/32
+      toPorts:
+        - ports:
+            - port: "587"
               protocol: TCP
