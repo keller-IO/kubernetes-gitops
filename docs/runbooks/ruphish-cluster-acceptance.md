@@ -776,9 +776,13 @@ nicht installiert ist):
 - WAL-Archivierung läuft auf der neuen Primary fort: Segment
   `000000020000000F000000D2` archiviert 14:57:33Z;
   `ContinuousArchiving` bleibt True.
-- **Noch offen:** Das nächste Tagesbackup (22.12. 02:40Z, Schedule
-  `0 40 2 * * *`, target primary) muss auf der neuen Primary
-  `completed` sein und dessen `endWal` archiviert (Schritt 3 oben).
+- Tagesbackup auf neuer Primary (22.12.): **PASS** — Backup
+  `ruphish-pg-20261222024000` `completed`, gelaufen auf `ruphish-pg-2`
+  (Barman-ID `20261222T024000`, 02:40:00–02:42:12Z), endWal
+  `00000002000000100000005F` auf Timeline 2, archiviert 02:41:59Z
+  laut wal-archive-Log der neuen Primary (Schritt 3 oben erfüllt);
+  `ContinuousArchiving`/`LastBackupSucceeded` bleiben True. Beleg:
+  `~/ruphish-evidence/20261222T031017Z-backup-newprimary.json`.
 
 Beleg: `~/ruphish-evidence/20261221T145212Z-cnpg-switchover-acceptance.json`
 (PASS inklusive Grenzen).
