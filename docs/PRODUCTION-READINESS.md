@@ -213,8 +213,10 @@ Schnellstart-Checkliste (Reihenfolge):
   Primary fortgesetzt. Hubble read-only PASS: 234 Flüsse im Namespace
   sämtlich FORWARDED (App→neue Primary:5432, Replikation), Egress nur
   kube-dns:53 beobachtet, null Drops mit `ruphish`-Beteiligung bei
-  aktivem Drop-Reporting (1337 host-seitig im Puffer). **Noch offen:**
-  Tagesbackup auf neuer Primary (22.12. 02:40Z), Readiness-Ursache
+  aktivem Drop-Reporting (1337 host-seitig im Puffer). Tagesbackup 22.12.
+  02:40Z auf neuer Primary PASS (Backup `ruphish-pg-20261222024000`
+  completed auf `ruphish-pg-2`, endWal Timeline 2 archiviert).
+  **Noch offen:** Readiness-Ursache
   (`storage_timeout` bleibt zu beobachten), externes 403/Allowlist,
   Cookie-Härtung, Credential-Rotation, physischer Restore.
   Keine Produktions-, Kampagnen- oder SMTP-Freigabe.
