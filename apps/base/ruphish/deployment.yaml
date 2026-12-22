@@ -41,7 +41,7 @@ spec:
           # Nachweise: docs/runbooks/ruphish-cluster-acceptance.md
           image: registry.jit-creatives.de/jit/container-rebuilds/ruphish:git-9a7862819653-phase-60f0f8b61715@sha256:6f436987c8f0cafb5c79b1b2fe4fe50fd3cd350240cc41f46f81e545b6dbf78d
           imagePullPolicy: IfNotPresent
-          args: ["--config", "/etc/ruphish/config.json", "--disable-mailer"]
+          args: ["--config", "/etc/ruphish/config.json"]
           env:
             - name: RUPHISH_PG_PASSWORD
               valueFrom:
@@ -56,6 +56,8 @@ spec:
           ports:
             - name: http
               containerPort: 3333
+            - name: phish
+              containerPort: 8081
           readinessProbe:
             httpGet: { path: /health/ready, port: http }
             periodSeconds: 10

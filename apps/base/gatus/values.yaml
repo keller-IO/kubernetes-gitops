@@ -71,6 +71,16 @@ config:
       url: https://argocd.jit.services
       interval: 60s
       conditions: ["[STATUS] == 200"]
+    # Landingpage der ersten Ruphish-Kampagne (urlaub.kniff-agentur.de).
+    #robots.txt ist die einzige garantiert 200er Route ohne rid; der Host
+    # wird nach Kampagnenende wieder abgebaut (Design 2026-12-22).
+    - name: ruphish-phish (Kampagne)
+      group: extern
+      url: https://urlaub.kniff-agentur.de/robots.txt
+      interval: 60s
+      conditions:
+        - "[STATUS] == 200"
+        - "[CERTIFICATE_EXPIRATION] > 168h"
     - name: webmail
       group: intern (jit.services)
       url: https://webmail.jit.services

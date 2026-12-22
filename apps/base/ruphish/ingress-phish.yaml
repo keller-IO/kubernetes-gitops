@@ -1,0 +1,32 @@
+# Oeffentliche Landingpage der ersten Kampagne (Design 2026-12-22).
+# Bewusst KEINE Allowlist (Empfaenger klicken aus dem Internet), dafuer
+# Rate-Limit; TLS wie beim Admin-Ingress ueber letsencrypt-prod/dns01.
+# Admin-Funktionen liegen nicht hinter diesem Host: Der Phish-Listener
+# bedient ausschliesslich Landingpages, Tracking und Transparenz.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ruphish-phish
+  namespace: ruphish
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.org/ssl-redirect: "true"
+    nginx.org/redirect-to-https: "true"
+    nginx.org/limit-rps: "10"
+    nginx.org/limit-connections: "20"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [urlaub.kniff-agentur.de]
+      secretName: ruphish-phish-tls
+  rules:
+    - host: urlaub.kniff-agentur.de
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ruphish-phish
+                port:
+                  name: phish
