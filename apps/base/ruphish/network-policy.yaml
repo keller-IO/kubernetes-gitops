@@ -52,13 +52,13 @@ spec:
         - ports:
             - port: "5432"
               protocol: TCP
-    # Erste Kampagne (Design 2026-12-22): Mailversand ausschliesslich zum
-    # internen Relay mx02, Port 25. Kein weiteres Internet-Egress; die
-    # zulaessigen Verbindungen beschraenkt zusaetzlich die
-    # allowed_internal_hosts-Richtlinie der App.
+    # Erste Kampagne (Design 2026-12-22): SMTP-Submission ausschliesslich
+    # zu mail05 (mail.jit-creatives.de -> 87.191.135.42:587, STARTTLS mit
+    # Lets-Encrypt-Zertifikat fuer diesen Namen). Kein weiteres Internet-
+    # Egress; das Ziel ist als oeffentliche IP von der App-Policy erlaubt.
     - toCIDR:
-        - 192.168.2.209/32
+        - 87.191.135.42/32
       toPorts:
         - ports:
-            - port: "25"
+            - port: "587"
               protocol: TCP

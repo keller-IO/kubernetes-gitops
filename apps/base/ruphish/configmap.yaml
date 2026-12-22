@@ -11,15 +11,15 @@ data:
   # Ingress (urlaub.kniff-agentur.de); Origin-Bildung laeuft dort ueber
   # X-Forwarded-Host des als Proxy vertrauten Pod-Netzes (CNP beschraenkt
   # Port 8081 auf ingress-nginx-Pods, bevor trusted_proxies wirkt).
-  # allowed_internal_hosts: SMTP-Ziel mx02 (intern) ist explizit erlaubt.
+  # SMTP-Submission geht an mail.jit-creatives.de (oeffentliche IP), interne
+  # Ziele bleiben der App-Policy nach gesperrt.
   # Keine Geheimnisse hier: DB-Passwort kommt per password_env.
   config.json: |
     {
       "admin_server": {
         "listen_url": "0.0.0.0:3333",
         "use_tls": false,
-        "trusted_origins": ["https://ruphish.jit.services"],
-        "allowed_internal_hosts": ["192.168.2.209"]
+        "trusted_origins": ["https://ruphish.jit.services"]
       },
       "phish_server": {"listen_url": "0.0.0.0:8081", "use_tls": false},
       "domain_verification": {"trusted_proxies": ["10.244.0.0/16"]},

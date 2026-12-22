@@ -65,8 +65,11 @@ class RuphishPublicContract(unittest.TestCase):
         cfg = self.config()
         self.assertIn('10.244.0.0/16',
                       cfg['domain_verification']['trusted_proxies'])
-        self.assertIn('192.168.2.209',
-                      cfg['admin_server']['allowed_internal_hosts'])
+        # SMTP-Submission geht an mail.jit-creatives.de (oeffentliche IP):
+        # keine allowed_internal_hosts-Eintraege noetig; intern bliebe
+        # ohne Eintrag gesperrt (Policy verweigert interne Ziele).
+        self.assertEqual(cfg['admin_server'].get('allowed_internal_hosts'),
+                         None)
 
     def test_phish_service_and_container_port(self):
         svc = self.doc('Service', 'ruphish-phish')
@@ -108,7 +111,7 @@ class RuphishPublicContract(unittest.TestCase):
                 ports.add(str(p.get('port')))
         return ports
 
-    def test_cnp_phish_ingress_and_mx02_egress(self):
+    def test_cnp_phish_ingress_and_smtp_egress(self):
         cnp = self.doc('CiliumNetworkPolicy', 'ruphish')['spec']
         ingress_8081 = [
             rule for rule in cnp['ingress']
@@ -121,15 +124,16 @@ class RuphishPublicContract(unittest.TestCase):
                 for e in rule.get('fromEndpoints', [])]
             self.assertTrue(sources and all(s == 'ingress-nginx' for s in sources),
                             '8081 nur vom ingress-nginx')
-        mx02 = [
+        smtp = [
             rule for rule in cnp['egress']
-            if any(cidr == '192.168.2.209/32'
+            if any(cidr == '87.191.135.42/32'
                    for cidr in rule.get('toCIDR', []))
         ]
-        self.assertTrue(mx02, 'CNP braucht Egress zu mx02 192.168.2.209')
-        for rule in mx02:
-            self.assertEqual(self.ports_of(rule), {'25'},
-                             'mx02 nur auf Port 25')
+        self.assertTrue(smtp,
+                        'CNP braucht Egress zu mail05 87.191.135.42')
+        for rule in smtp:
+            self.assertEqual(self.ports_of(rule), {'587'},
+                             'mail05 nur auf Submission-Port 587')
         # Kernregeln unveraendert: DNS und DB bleiben erlaubt.
         all_egress = yaml.safe_dump(cnp['egress'])
         self.assertIn('kube-dns', all_egress)
