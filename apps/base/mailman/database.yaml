@@ -38,7 +38,7 @@ spec:
   # an PG-17-Servern (\l nutzt daticulocale, in 17 umbenannt) — und der
   # pg_dump-Import kommt ebenfalls aus einer 16er.
   # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
-  imageName: ghcr.io/cloudnative-pg/postgresql:16.15
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.16-202612140810-system-bookworm@sha256:dd8bfe388482515e05c868a93f6915fedb553fde20c86e736ab2833666c9f3a2
   # WAL-Obergrenze fuer Replikationsslots (13.11.2026): Ohne Limit (-1) haelt der
   # HA-Slot des Standbys bei dessen Ausfall unbegrenzt WAL zurueck, pg_wal waechst
   # auf dem Datenvolume, bis es voll ist und der Primary steht. Gegen einen

@@ -22,7 +22,7 @@ spec:
   # Die steht dann nicht in Git, Renovate sieht sie nicht, und ein
   # Operator-Bump wechselt die DB-Version ungefragt. 17.2 ist exakt das, was
   # hier bereits laeuft -- der Pin aendert nichts, er schreibt es nur fest.
-  imageName: ghcr.io/cloudnative-pg/postgresql:17.11 # renovate: image=ghcr.io/cloudnative-pg/postgresql
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-202612140810-system-bookworm@sha256:8ccbe253edf658d06d2e3c52f3a9921058d4a3c45a69f2ec5ca2aeab708761ae # renovate: image=ghcr.io/cloudnative-pg/postgresql
   # Ohne resources ist der Pod BestEffort: bei Speicherdruck zuerst gekillt,
   # und der Scheduler bilanziert Nodes nur nach Requests.
   # Gemessen am 06.09.2026: 57Mi / 6m im Leerlauf.
