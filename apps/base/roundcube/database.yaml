@@ -59,7 +59,7 @@ spec:
     parameters:
       max_slot_wal_keep_size: "2GB"
   storage:
-    size: 5Gi # 12.07.: 2Gi durch WAL-Stau vollgelaufen — Puffer
+    size: 20Gi # WAL-Puffer: Garage-S3 Potsdam ab 27.12.2026 nicht erreichbar
     storageClass: ceph-rbd # CNPG-Feld heißt storageClass (nicht storageClassName)
   bootstrap:
     initdb:

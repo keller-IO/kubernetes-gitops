@@ -38,7 +38,7 @@ spec:
     parameters:
       max_slot_wal_keep_size: "2GB"
   storage:
-    size: 5Gi
+    size: 20Gi # WAL-Puffer: Garage-S3 Potsdam ab 27.12.2026 nicht erreichbar
     storageClass: ceph-rbd # CNPG-Feld heißt storageClass (nicht storageClassName)
   # initdb legt nur die erste DB an. kite kommt ueber managed.roles +
   # Database-CR unten, damit weitere Tools ohne Neuaufbau dazukommen koennen.
