@@ -33,7 +33,7 @@ spec:
       # Wie expense-pg: Slot-WAL begrenzen, damit ein toter Standby pg_wal nicht volllaufen laesst.
       max_slot_wal_keep_size: "2GB"
   storage:
-    size: 5Gi
+    size: 20Gi # WAL-Puffer: Garage-S3 Potsdam ab 27.12.2026 nicht erreichbar
     storageClass: ceph-rbd
   bootstrap:
     initdb:
