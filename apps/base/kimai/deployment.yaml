@@ -23,7 +23,7 @@ spec:
           # Wieder Upstream seit 19.12.2026 (vorher eigene Rebuilds wegen verspaeteter PHP-Fixes).
           # Digest = Build vom 17.12.2026 mit PHP 8.5.14 (PHP-Sicherheitsrelease 17.12.2026).
           # Seit 2.58 heisst das Apache-Image upstream nur noch <version> (apache-<version> ist eingestellt).
-          image: kimai/kimai2:2.76.0@sha256:90ff713f9b9fbad64be81674175ec0d714d0fe81bc312cef83d06e7171ba8203
+          image: kimai/kimai2:2.77.0@sha256:757118290f3b1a8434d58ceb8b7b1a00d36f94bb36288c902061f370f9c7d849
           ports:
             - containerPort: 8001
           env:
