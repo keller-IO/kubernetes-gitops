@@ -606,6 +606,7 @@ https://auth.savar.de/realms/bgt
       neu aufbaubar). Nicht abgedeckt: wordpress-3, jitmgmt-fints, kite-storage, crowdsec,
       eurooffice-data, Valkey, mastodon-search, vmsingle. Vollstaendiger Restore in eine PVC nicht geprobt.
 - [ ] Restore-Abläufe aus `docs/runbooks/backup-restore.md` je Backend testen.
+- [ ] Nach Veröffentlichung den Upstream-Fix für den CNPG-Backup-Queue-Fehler aus Incident `CNPG-Backupstau-2026-12-28` übernehmen (CNPG PR #12141), Operator-Render und Upgrade kontrolliert prüfen. Die einmalige Queue-Recovery ersetzt keinen dauerhaften Operator-Fix ([Learning](learnings/cnpg-wal-archive-backup-queue-deadlock.md), [Inspektion](runbooks/cluster-inspection-2026-12-29.md)).
 
 **Beispiel** — CNPG continuous backup (`apps/base/paperless-ngx/database.yaml` + `backup.yaml`):
 ```yaml
