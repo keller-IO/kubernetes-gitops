@@ -71,6 +71,12 @@ alertmanager:
       routes:
         - matchers: ['alertname=~"Watchdog|InfoInhibitor"']
           receiver: "null"
+        # Gemeinsame Backup-Stoerungen je Alarmtyp buendeln, taeglich erinnern.
+        - matchers: ['alertname=~"CNPGBackupTooOld|CNPGBackupTooOldWeekly|CNPGLastBackupFailed"']
+          group_by: [alertname]
+          group_wait: 5m
+          group_interval: 30m
+          repeat_interval: 24h
     receivers:
       - name: jit-mailing-list
         email_configs:

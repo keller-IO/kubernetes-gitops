@@ -518,6 +518,10 @@ https://auth.savar.de/realms/bgt
       Probe aus dem Alertmanager-Pod waren erfolgreich; STARTTLS und das
       TLS-1.3-Zertifikat wurden vom Host geprüft. Die Live-Abnahme nach Merge
       wird im zugehörigen PR festgehalten; siehe [Inspektion](runbooks/cluster-inspection-2026-10-20.md).
+- [ ] **CNPG-Backup-Mails buendeln und taeglich erinnern:** GitOps-Route vorbereitet,
+      je Alarmtyp statt je Datenbank, Wiederholung nach 24 Stunden; Schwellen bleiben
+      erhalten. Nach CI/Review ausrollen und die Zustellung beobachten, siehe
+      [Versandregeln](runbooks/cnpg-backup-alert-mail.md).
 - [ ] **Mailzustellung für unterschiedliche Alerts abnehmen.** Der Relay wies
       am 21.10. die erste Nachricht mit dem langen Standardbetreff nach `DATA`
       als Spam ab; eine spätere Nachricht erreichte die JIT-Liste. Ein kurzer
