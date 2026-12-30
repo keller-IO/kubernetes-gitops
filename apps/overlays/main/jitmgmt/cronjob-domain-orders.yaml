@@ -1,0 +1,79 @@
+# Advances open domain orders: registers a domain once all nameservers serve its zone,
+# then sets up web, certificate and FTP once the delegation is live. Without this job new
+# domains stop after the zone has been created.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: domain-orders
+  namespace: jitmgmt
+spec:
+  suspend: false
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  # Do not catch up on missed runs; shorter than the 5-minute interval.
+  startingDeadlineSeconds: 200
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      # Drop finished jobs after 7 days, otherwise KubeJobFailed keeps firing for old failures.
+      ttlSecondsAfterFinished: 604800
+      activeDeadlineSeconds: 600
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile: { type: RuntimeDefault }
+          imagePullSecrets:
+            - name: gitlab-registry
+          initContainers:
+            # Same as in deployment-patch.yaml: ssh and gpg insist on strict permissions.
+            - name: prepare-secrets
+              image: registry.jit-creatives.de/jit/jitmgmt:944ab755
+              command:
+                - sh
+                - -ec
+                - |
+                  install -d -m 700 /tmp/secrets /tmp/gnupg
+                  install -m 600 /files/jitix_remote_ed25519 /tmp/secrets/jitix_remote_ed25519
+                  install -m 644 /files/jitix_known_hosts /tmp/secrets/jitix_known_hosts
+                  tar -xzf /files/hetzner_robot_gnupg.tar.gz -C /tmp/gnupg
+                  chmod -R go-rwx /tmp/gnupg
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits: { memory: 64Mi }
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+                - { name: files, mountPath: /files, readOnly: true }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+          containers:
+            - name: domain-orders
+              image: registry.jit-creatives.de/jit/jitmgmt:944ab755
+              command: ["sh", "-c", "python manage.py process_domain_orders"]
+              envFrom:
+                - configMapRef: { name: jitmgmt-config }
+                - secretRef: { name: jitmgmt-secrets }
+              resources:
+                requests: { cpu: 10m, memory: 96Mi }
+                limits: { memory: 256Mi }
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+          volumes:
+            - name: tmp
+              emptyDir: { sizeLimit: 64Mi }
+            - name: files
+              secret:
+                secretName: jitmgmt-files
+                defaultMode: 0440
