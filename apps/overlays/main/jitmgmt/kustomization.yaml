@@ -7,6 +7,7 @@ resources:
   - ingress-public.yaml
   - ingress-redirect.yaml
   - certificate.yaml
+  - cronjob-domain-orders.yaml
   - cronjob-proxmox-sync.yaml
   - cronjob-hetzner-import.yaml
   - cronjob-rechnungslauf.yaml
@@ -20,7 +21,7 @@ patches:
 
 images:
   - name: registry.jit-creatives.de/jit/jitmgmt
-    newTag: 54c2d925
+    newTag: 944ab755
 
 configMapGenerator:
   - name: jitmgmt-config
