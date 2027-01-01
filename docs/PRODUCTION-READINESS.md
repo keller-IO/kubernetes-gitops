@@ -24,7 +24,7 @@ Schnellstart-Checkliste (Reihenfolge):
 ### Ruphish — Zielplattform, lokaler Pilot abgenommen (06.12.2026)
 
 - Nutzerentscheidung: Ruphish statt GoPhish weiter vorbereiten; frische
-  PostgreSQL-DB, später CNPG. GoPhish bleibt Rückfalloption, PR #529 unverändert.
+  PostgreSQL-DB, später CNPG. GoPhish entfällt (Entscheidung 01.01.2027), PR #529 geschlossen.
 - Freigegeben ist der Ansatz eines lokalen, gepinnten Quellbuilds inklusive
   Web-/WASM-Assets; `v0.1.0` enthält die späteren Korrekturen noch nicht.
 - [Design](superpowers/specs/2026-11-30-ruphish-pilot-design.md) und
