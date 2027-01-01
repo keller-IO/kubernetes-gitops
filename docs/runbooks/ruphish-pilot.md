@@ -73,7 +73,7 @@ Assettests und native Zwischenprodukte nach Test/Binary-Build, bevor die
 Build-Layer gespeichert wird. Keine Tests oder Sicherheitsgates entfallen.
 Keine Registry-Veröffentlichung, Kubernetes-Ressourcen, produktiven
 Zertifikate, öffentlichen Ports oder echten Empfänger.
-GoPhish auf `feat/gophish-internal` und Draft-PR #529 bleiben unverändert.
+GoPhish entfällt seit 01.01.2027; Draft-PR #529 ist geschlossen.
 
 Verbindlicher Umfang:
 [Design](../superpowers/specs/2026-11-30-ruphish-pilot-design.md),
