@@ -22,7 +22,7 @@ spec:
   # Die steht dann nicht in Git, Renovate sieht sie nicht, und ein
   # Operator-Bump wechselt die DB-Version ungefragt. 17.2 wie bei den
   # uebrigen CNPG-Clustern.
-  imageName: ghcr.io/cloudnative-pg/postgresql:17.2 # renovate: image=ghcr.io/cloudnative-pg/postgresql
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-202612140810-system-bookworm@sha256:8ccbe253edf658d06d2e3c52f3a9921058d4a3c45a69f2ec5ca2aeab708761ae # renovate: image=ghcr.io/cloudnative-pg/postgresql
   # Ohne resources ist der Pod BestEffort: bei Speicherdruck zuerst gekillt,
   # und der Scheduler bilanziert Nodes nur nach Requests.
   # Startwert wie expense-pg/paperless-pg (dort gemessen 57-108Mi); nach der
