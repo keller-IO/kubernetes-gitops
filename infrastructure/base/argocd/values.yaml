@@ -108,7 +108,8 @@ applicationSet:
   enabled: true
   resources:
     requests: { cpu: 20m, memory: 64Mi }
-    limits: { memory: 128Mi }
+    # 128Mi war zu knapp: Dauer-Reclaim mit >1 CPU am 01.01.2027.
+    limits: { memory: 256Mi }
 notifications:
   enabled: false
   resources:
