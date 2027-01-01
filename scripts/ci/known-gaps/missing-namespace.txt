@@ -16,7 +16,6 @@ apps/base/mailman
 apps/base/mastodon
 apps/base/paperless-ngx
 apps/base/phpmyadmin
-apps/base/renovate
 apps/base/roundcube
 apps/base/wordpress
 infrastructure/base/argocd

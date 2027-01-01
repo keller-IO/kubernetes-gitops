@@ -100,7 +100,7 @@ grep -rn --exclude-dir=.git --exclude-dir=.terraform --exclude-dir=charts \
       ```
 
 Betroffen u.a.: `infrastructure/base/cert-manager/cluster-issuer.sops.yaml`,
-`apps/base/{kimai,roundcube,paperless-ngx,mastodon,wordpress,gatus,kite,collabora,renovate}/secret.sops.yaml`.
+`apps/base/{kimai,roundcube,paperless-ngx,mastodon,wordpress,gatus,kite,collabora}/secret.sops.yaml`.
 
 ---
 
@@ -203,7 +203,7 @@ Betroffen u.a.: `infrastructure/base/cert-manager/cluster-issuer.sops.yaml`,
 ## 10. CI, Renovate & Mail
 
 - [ ] GitHub Actions für PRs prüfen.
-- [ ] Renovate-GitHub-Token + `gitAuthor` (`apps/base/renovate/{secret.sops.yaml,config.js}`).
+- [ ] Gehosteten Renovate (Mend-GitHub-App) für das Repository freischalten.
 - [ ] Externen IMAP/SMTP für roundcube/mastodon/paperless setzen (kein Mailserver im Cluster).
 
 ---

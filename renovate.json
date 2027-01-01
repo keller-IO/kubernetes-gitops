@@ -145,13 +145,6 @@
       "groupName": "nix packages"
     },
     {
-      "description": "Renovate self-updates get a shorter soak to keep the updater current.",
-      "matchFileNames": [
-        "apps/base/renovate/**"
-      ],
-      "minimumReleaseAge": "2 days"
-    },
-    {
       "description": "Kimai publishes the Apache image as plain <version> since 2.58; apache-<version> tags stopped at 2.57.0.",
       "matchPackageNames": [
         "kimai/kimai2"

@@ -635,26 +635,11 @@ spec: { schedule: "0 0 2 * * *", cluster: { name: paperless-pg } }
 ## 13. CI & Renovate
 
 **Dateien:** `.github/workflows/ci.yml`, `renovate.json`,
-`apps/base/renovate/*`, `scripts/ci/guardrails.sh`
+`scripts/ci/guardrails.sh`
 
 **Offen:**
-- [ ] GitHub-Token in `apps/base/renovate/secret.sops.yaml` setzen.
-- [ ] `gitAuthor` in `apps/base/renovate/config.js` anpassen.
-- [x] Renovate-Image in `apps/base/renovate/cronjob.yaml` auf
-      `renovate/renovate:44.190.1` aktualisiert. Der CronJob bleibt wegen des
-      abgelaufenen GitHub-Tokens suspendiert (`suspend: true`).
-- [ ] Bump auf `44.190.1` abschließend prüfen. Beim früheren Bump auf
-      `44.181.5` wurden `renovate-bump` und die Quelländerung geprüft
-      (Stand 27.10.2026); der Workflow war noch nicht abgeschlossen.
-      Repository-Setup (`nix develop --command just agents-setup`)
-      und Validierung (`nix develop --command just validate`) sind lokal durch
-      fehlendes `nix` blockiert; kein erfolgreicher Prüflauf belegt.
-      Auch das Rendern des Overlays `apps/overlays/main/renovate` über
-      `nix develop --command bash scripts/render.sh apps/overlays/main/renovate`
-      ist dadurch blockiert; gerenderte Manifeste wurden nicht geprüft.
-      CI-Ergebnisse für den aktuellen Bump sowie Install-/Upgrade-Integration sind hier
-      nicht verifiziert. Vor Freigabe erfolgreiche Validierung und Prüfung der
-      gerenderten Manifeste nachweisen.
+- [x] Selbst gehosteter Renovate-CronJob am 01.01.2027 entfernt (seit 28.07.2026
+      pausiert). Die PRs kommen vom gehosteten Renovate (Mend).
 - [x] Renovate läuft gegen GitHub (`keller-IO/kubernetes-gitops`) und ignoriert
       `.forgejo/**`.
 - [x] `# renovate:`-Kommentare an Helm-, Docker- und Workflow-Versionen werden
@@ -677,11 +662,6 @@ spec: { schedule: "0 0 2 * * *", cluster: { name: paperless-pg } }
 - [x] Guardrails blockieren `:latest`, `imagePullPolicy: Always`, verdächtige
       Klartext-Secrets, mutierende Cluster-Kommandos in Automation und Write-RBAC
       für den Kubernetes MCP Server.
-
-**Beispiel** — Renovate gegen GitHub (`apps/base/renovate/config.js`):
-```js
-module.exports = { platform: 'github', repositories: ['keller-IO/kubernetes-gitops'] };
-```
 
 ---
 
@@ -753,7 +733,6 @@ Seit 01.11.2026 hat auch die EuroOffice-Liveness-Probe `timeoutSeconds: 5` (31 F
 | **collabora** | `apps/base/collabora/` | `aliasgroups`-Regex auf reale WOPI-Hosts; Admin-Passwort; WOPI-Client (z.B. Nextcloud) anbinden. |
 | **eurooffice** | `apps/base/eurooffice/` | JWT-Secret (`jwt-secret`, bereits generiert/verschlüsselt) in der Nextcloud-Connector-App spiegeln (`occ config:app:set eurooffice ...` auf nc01/nc02-dev, URL `https://eurooffice.jit.services`); All-in-One-Image (interne PG/RabbitMQ/Redis) — bei >1 Nextcloud auf offizielles Kubernetes-Docs-Chart + CNPG umstellen (braucht CephFS-RWX); Erststart dauert (Font-Cache), Healthcheck `/healthcheck`. Zusaetzlich oeffentlich als `eurooffice.jit-creatives.de` (explizites CNAME `halbe` auf dns01, 23.10.2026), damit die externe Statusseite pruefen kann; Nextcloud nutzt weiter `eurooffice.jit.services`. |
 | **paperless-ngx** | `apps/base/paperless-ngx/` | Upgrade auf 3.4.2 laeuft (13.11.2026): Recovery-Punkt `pre-3x-20261113` ist erzeugt, Paperless steht bis zum Merge des 3.x-Change auf null Replicas, der CronJob `paperless-offsite-backup` ist bis zur Abnahme suspendiert. `PAPERLESS_CONSUMER_DELETE_DUPLICATES` entfernt Duplikate aus dem Scanner-Share, damit der Watchdog `paperless_consume-queue` nicht wegen bereits archivierter Dateien anschlaegt; Dateien mit nicht unterstuetzter Endung bleiben liegen und loesen ihn weiter aus. 2.20.15 war der verpflichtende Zwischenstand vor 3.x. Vom Phase-1-Stand am 02.08.2026 bestehen Export und PVC-Snapshots; das CNPG-Backup ist nach 30 Tagen abgelaufen, daher ist kein punktgenauer 2.20.6-Rollback mehr moeglich. Die CNPG-Retention ist fuer den neuen 3.x-Recovery-Punkt auf 90 Tage erhoeht. Offsite-Backup der Dokumente: CronJob `paperless-offsite-backup` (taeglich `document_exporter` + `rclone` nach `s3://backup-paperless/export/`, 30 Tage Archiv, Gatus-Heartbeat `paperless/offsite-backup`); Restore-Test auf u22 am 01.11.2026 bestanden (683 Dokumente, alle Checksummen gleich). Das Stabilitaets-Gate (`scripts/ops/paperless-stabilitaet.sh`, sieben Tage ohne Celery-Timeout, Restart oder OOMKill) hat am 13.11.2026 bestanden; das Upgrade ist auf Entscheidung von Ingo vorgezogen, obwohl der Pod mit CPU-Request 500m und Limit 4Gi erst fuenf Tage lief. Vor 3.x unter erzwungener Schreibsperre einen echt getesteten Recovery-Punkt erzeugen. Ziel ist 3.4.2 mit `PAPERLESS_CONSUMER_DELETE_DUPLICATES=true`; dabei SMB-Polling auf `PAPERLESS_CONSUMER_POLLING_INTERVAL` migrieren. Vollstaendiger Ablauf: `docs/runbooks/paperless-v3-upgrade.md`. Scanner-Inbox `//192.168.2.75/scanner` ist via SMB-CSI eingebunden und wird alle 10 Sekunden abgefragt. Externe Domain `paperless.savar.de`; TLS terminiert am Cluster-Ingress. Der Upload-Fortschritt laeuft per WebSocket ueber `/ws/status/`; dafuer braucht der Ingress `nginx.org/websocket-services: paperless-paperless-ngx`, und der Wert muss dem gerenderten Service-Namen entsprechen (bei Chart-Bumps im gerenderten Ingress pruefen; ohne die Annotation antwortet der Ingress mit 200 statt 101 und der Upload-Dialog haengt). Web-Uploads und OCR-Zwischendateien liegen in `PAPERLESS_SCRATCH_DIR` (`/tmp/paperless`), einem emptyDir mit `sizeLimit: 10Gi`. Es uebersteht OOM-/Container-Neustarts, aber keinen Pod-Wechsel; Rollouts und Node-Drains deshalb nur, wenn keine Consume-Tasks, Uploads oder Exporte laufen und die Verarbeitungs-Warteschlange leer ist. Speicher: Request 1Gi, Limit 4Gi (OOMKilled bei 1536Mi am 26.10.2026 waehrend eines Massen-Uploads; bei 3Gi `memory.peak` 24 KiB unter dem Limit). CPU-Request 500m (Celery-Timeout am 02.11.2026 bei ~80 % Node-Last mit 200m). OCR-Grenze `PAPERLESS_OCR_MAX_IMAGE_PIXELS: 30000000` (#405): ab 30 MP pro Seite nur Warnung, ab 60 MP scheitert der Consume-Task und es entsteht kein Dokument (Grund: ein 103-MP-Plan ohne Text brauchte im Force-OCR 2,3 GiB und killte den Pod am 26. und 28.10.2026). Grossformatige Plaene so verkleinern, dass jede Seite unter 60 MP bleibt (Breite x Hoehe in Pixeln; 150 dpi reichen bis etwa A0 = 35 MP, darueber die Aufloesung weiter senken). `continue_on_soft_render_error` gilt global; Archiv-PDF und OCR-Text koennen bei Renderfehlern optisch abweichen, das Original bleibt unveraendert. Abnahme nach dem Rollout: Env im Pod pruefen, eine Datei mit Ghostscript-Fehler erneut hochladen und Archiv-PDF gegen das Original vergleichen. Admin + SECRET_KEY; OIDC-JSON `server_url`/`secret`; RBD-Snapshot/Restore vor dem Upgrade testen. CronJob `paperless-watchdog`: abgeschlossene Jobs verschwinden nach 7 Tagen (`ttlSecondsAfterFinished: 604800`), damit ein laengst abgeloester Fehllauf `KubeJobFailed` nicht dauerhaft aktiv haelt; die Job-Historie reicht damit hoechstens 7 Tage zurueck. |
-| **renovate** | `apps/base/renovate/` | Token der Git-Plattform (Forgejo ist entfernt, Ziel-Plattform klären); `autodiscover` vs. feste Repo-Liste; Schedule abstimmen. |
 | **wordpress-1/2/3** | `apps/base/wordpress/` + `apps/overlays/main/wordpress-{1,2,3}/` | Pro Instanz Secret + Host (in Overlay gepatcht); „Redis Object Cache"-Plugin installieren; `mariadb.enabled:false` + externalDatabase final schalten. |
 | **mastodon** | `apps/base/mastodon/` | `jit.social` ist seit 19.10.2026 im Cluster in Betrieb; Web, Streaming und Sidekiq `default` laufen mit je zwei Repliken und PDB, der Scheduler einzeln. Valkey bleibt ein Single Point of Failure ([Betriebsrunbook](runbooks/mastodon-betrieb.md)). Letzter verifizierter Betriebsstand: 4.7.3 seit 25.10.2026 (#386), Messwerte im [Runbook](runbooks/mastodon-migration.md), Abschnitt „4.6.9 → 4.7.3“. GitOps-Ziel 4.7.7 (Sicherheitsupdate LD-Signature-Prüfung, GHSA-5j82-r5fw-73xp), Helm-Chart 1.2.7; der Chart-Bump ändert nur Chart-Labels und Rollout-Checksummen. Rollout und Health nach dem Merge verifizieren. Restore-Test aus `backup-mastodon` am 25.10.2026 bestanden (Klon in Potsdam). Registrierung seit 25.10.2026 geschlossen, weil Spam-Anmeldungen Bestätigungsmails über `mail.jit-creatives.de` verschickten ([Learning](learnings/mastodon-anmeldespam-mailversand.md)). Offen: die 8 bestätigten, wartenden Konten in der Moderation prüfen; Retention überwachen; Elasticsearch für Volltextsuche bei Bedarf anbinden. |
 | **gatus** | `apps/base/gatus/` | `gatus-oidc`-Secret mit Keycloak-Client-Secret füllen; `issuer-url`/`redirect-url`/`client-id` auf reale Domain. Alle kanonischen Web-App-Endpunkte sind eingetragen; Paperless wird über `paperless.savar.de` geprüft und folgt dem Login-Redirect bis HTTP 200. Gewünschte Legacy- und Alias-Domains bei Bedarf als eigene Routengruppe ergänzen. Historie persistent in Postgres (`monitoring-pg`, DB `gatus`, Secret `gatus-db`; ADR 0008). |
