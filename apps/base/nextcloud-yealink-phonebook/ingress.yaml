@@ -4,12 +4,16 @@ metadata:
   name: nextcloud-yealink-phonebook
   namespace: nextcloud-yealink-phonebook
   annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
     # Der Bearer-Token ist Teil des Pfads und darf nicht im zentralen Access-Log landen.
     nginx.org/location-snippets: |
       access_log off;
     nginx.org/ssl-redirect: "true"
 spec:
   ingressClassName: nginx
+  tls:
+    - hosts: [phonebook.jit.services]
+      secretName: phonebook-tls
   rules:
     - host: phonebook.jit.services
       http:

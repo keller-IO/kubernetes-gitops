@@ -4,6 +4,7 @@ Operative Schritt-für-Schritt-Anleitungen (Restore, Rotationen, Incident-Respon
 Pro Vorgang eine Markdown-Datei.
 
 - [cnpg-backup-alert-mail.md](cnpg-backup-alert-mail.md) — CNPG-Backup-Warnungen je Alarmtyp buendeln und unveraenderte Probleme taeglich wiederholen.
+- [cluster-inspection-2027-01-01.md](cluster-inspection-2027-01-01.md) — Clusterzustand, Backup-/PV-/WAL-Prüfung, Phonebook-TLS-Fix und Grenzen der direkten Verzeichnis-/Slotprüfung.
 
 - [talos-autoupdate.md](talos-autoupdate.md) — Aktivierung, Drain-/Recovery-Gates und Abnahme automatischer Talos-Patches.
 - [talos-live-audit-2026-10-18.md](talos-live-audit-2026-10-18.md) — verifizierte Nodes, N-1-Kapazitaet, Datenbanken, Backups und konkrete Freigabeschritte.
