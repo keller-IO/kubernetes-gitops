@@ -6,6 +6,11 @@ verifizierter ServiceAccount `hermes-readonly:hermes` auf hermes01 und
 Grafana-Viewer-Datenquellenproxy wurden verwendet. Keine Live-Ressourcen,
 Backup-Läufe oder Testbenachrichtigungen wurden ausgelöst.
 
+Ab 07:44 UTC folgte nach ausdrücklicher Nutzerfreigabe die enge Ausnahme für
+die lokale Admin-Kubeconfig: ausschließlich lesende `du`/`df`-Kommandos und
+SELECT-Abfragen mit `default_transaction_read_only=on` per Pod-Exec. Die
+Nachkontrolle bezieht sich auf den gemergten Sollstand `6a93f54`.
+
 ## Soll/Ist
 
 | Bereich | Verifizierter Stand |
@@ -28,14 +33,31 @@ Vertrauenskette. `phonebook.jit.services` scheiterte mit
 Issuer-Annotation; HTTP erreicht die Anwendung (`/` liefert deren 404).
 Die vorhandene SSL-Redirect-Annotation allein stellt kein Zertifikat bereit.
 
-Der Fix ergänzt ausschließlich `cert-manager.io/cluster-issuer:
-letsencrypt-prod`, den bestehenden Host unter `spec.tls` und das
-Secret `phonebook-tls`. Host, Backend und unterdrückte Access-Logs bleiben
-erhalten. Die gerenderten Manifeste und `just validate` sind vor dem Merge zu
-prüfen. Nach ArgoCD-Reconciliation sind Certificate Ready, TLS mit gültigem
-Hostnamen und der HTTP-Redirect zu kontrollieren. Kein Phonebook-Token und
-keine Kontaktdaten werden für diese Abnahme abgefragt. Ein Revert des
-Ingress-Diffs ist der Rückfallweg; er stellt den bisherigen TLS-Fehler wieder her.
+Der in [PR #612](https://github.com/keller-IO/kubernetes-gitops/pull/612)
+gemergte Fix ergänzt `cert-manager.io/cluster-issuer: letsencrypt-prod`, den
+bestehenden Host unter `spec.tls` und das Secret `phonebook-tls`. Host,
+Backend und unterdrückte Access-Logs bleiben erhalten. Renderprüfung,
+`just validate` mit 889 gültigen Ressourcen, PR-CI, Merge-Queue-CI und der
+unabhängige Subagent-Review waren erfolgreich. ArgoCD synchronisierte
+`6a93f54` um 07:37:10 UTC; das Zertifikat ist seit 07:39:21 Ready und gilt bis
+01.04.2027 06:40:48 UTC. Um 07:41:28 bestätigte ein normaler Hostname-Aufruf
+den vertrauenswürdigen TLS-1.3-Handshake mit passendem SAN, HTTP-301 auf HTTPS
+und die erwartete Anwendungsantwort 404 für `/`. Keine Phonebook-Tokens oder
+Kontaktdaten wurden abgefragt. Abschließend waren wieder 49/49 Anwendungen
+Healthy/Synced. Ein Revert des Ingress-Diffs würde den bisherigen TLS-Fehler
+wiederherstellen.
+
+Die DNS-01-Ausstellung zeigte das bekannte
+[Wildcard-/Negativcache-Problem](../learnings/wildcard-dns01-empty-non-terminal.md).
+Nach Challenge-Cleanup lieferten alle vier autoritativen Server und 1.1.1.1
+wieder A-Antworten. Der interne Resolver `192.168.2.10` lieferte um 07:42 UTC
+noch NODATA mit etwa 58 Minuten verbleibender Negativ-TTL. Es wurde kein Cache
+geleert. Ein expliziter A-Eintrag beim DNS-Provider bleibt die dauerhafte
+Absicherung für diesen Namen; Provider-/Resolverkonfiguration wurde nicht geändert.
+Die erneute Abfrage am 01.01. um 13:28 UTC bestätigte auch auf diesem internen
+Resolver wieder `phonebook.jit.services A 192.168.2.246`; die Cache-Nachwirkung
+ist aufgelöst. Die Direktmessungen unten stammen weiterhin aus dem Messfenster
+am Morgen, nicht aus einer erneuten vollständigen Clusteraufnahme am Nachmittag.
 
 ## Storage, WAL und historische Ausfälle
 
@@ -46,7 +68,7 @@ Damit besteht aktuell kein entsprechender lokaler PV-Verzeichnisfall.
 Alle sechs aufbewahrten VolumeSnapshots und Contents sind readyToUse;
 das ist kein Restore-Nachweis.
 
-55 Claims liefern aktuelle Kubelet-Nutzungsmetriken. Höchste Belegung etwa
+In der ersten Metrikaufnahme lieferten 55 Claims Kubelet-Nutzungswerte. Höchste Belegung etwa
 47,5 % bei VMSingle, danach Mastodon-Datenbanken 37,0 % und Paperless-Export
 36,8 %. Im 48-Stunden-Verlauf lag der höchste gemessene PVC-Füllstand bei
 53,2 %. Das höchstbelegte Node-`/var` liegt bei etwa 75,7 % auf wrk1.
@@ -113,18 +135,106 @@ abgleichen. Die [Inspektion vom 29.12.](cluster-inspection-2026-12-29.md)
 beschreibt die bisherigen Befunde. Stimmen, Flags und Alarmschwellen nicht
 zur Unterdrückung dieser Signale ändern.
 
+Frische, nicht aggregierte Viewer-Messwerte um 07:27 UTC bestätigten Ceph
+HEALTH_ERR bei 9/9 OSD up/in und 497/497 PGs active+clean, 0 remapped.
+Rohbelegung 75,58 %, OSD 1 bei 83,02 % mit etwa 162 GiB frei, gegenüber der
+85-%-Nearfull-Schwelle. Aktuelle Commit-/Apply-Latenzen höchstens 5 ms;
+CephX-Schlüssel-/Ticketfehler, historische Slow-Ops, Versionsmix und
+MDS-Cache-Warnung bestehen. Corosync war mit 10 von 11 erwarteten Stimmen
+quorate; die spätere Metrik zeigte keine fehlenden aktiven Links. Das ersetzt
+weder einen geprüften Mitgliedschaftsrückbau noch die separate Ceph-Nacharbeit.
+
+## Freigegebener direkter PVC-Abgleich
+
+Alle 55 aktuell gemounteten Claims wurden an ihrer vollständigen Volume-Wurzel
+mit `du -skx` und `df -Pk` gemessen. Node, konsumierende Pod-UID, PV und
+VolumeAttachment wurden zugeordnet. Bei CrowdSec und Kimai mit reinen
+`subPath`-Mounts sowie beim werkzeugarmen Goloom-Image wurden vorhandene
+RBD-CSI-Nodeplugin-Mounts verwendet. Es wurden keine Pods oder Mounts angelegt.
+
+Die Messung lief am Morgen zwischen zeitnahen Kubelet-Abfragen davor/danach.
+Ein Review fand zunächst eine falsche Frischeberechnung aus dem
+Instant-Query-Auswertungszeitpunkt. Diese Kennzeichnung wurde korrigiert:
+Ein retrospektiver Audit mit `time() - tlast_over_time(metric[5m])` im
+1-s-Raster ordnete alle 580 Werte aus 55 Haupt- und drei Kontrollmessungen
+nach Namespace, PVC und gespeicherter Abfragezeit zu. Tatsächliches
+Sample-Alter 0,097–29,918 s, keine fehlende Zuordnung, innerhalb der
+60-s-Prüfgrenze. Die ursprünglichen Snapshots sind separat erhalten.
+
+Bei allen 55 Volumes entspricht die Dateisystemkapazität aus `df` exakt der
+Kubelet-Kapazität. 53/55 `du`/`df`-Vergleiche, 54/55 `df`/Kubelet-Vergleiche
+und 52/55 `du`/Kubelet-Vergleiche liegen innerhalb von 5 MiB.
+
+| PVC | du minus df | df minus Kubelet | Kontrollmessung |
+| --- | --- | --- | --- |
+| mailman/mailman-pg-2 | −16,004 MiB | 0 B | identische Differenz |
+| paperless-ngx/paperless-pg-2 | −32,004 MiB | 0 B | identische Differenz |
+| monitoring/VMSingle, Wiederholung | −0,004 MiB | +8,063 MiB | Belegung wächst zwischen Messungen |
+
+Die beiden Datenbank-Differenzen belegen keine falsche Kubelet-Belegung:
+`df` und Kubelet stimmen jeweils überein. Die Ursache des geringeren
+`du`-Werts ist nicht bestimmt. Bei VMSingle sind die Differenzen mit
+zeitversetzten Messungen bei laufenden Schreibvorgängen vereinbar; eine
+Ursache ist damit nicht bewiesen. Daraus folgt kein Resize oder Neustart.
+
+Ungemessen bleiben fünf aktuell ungemountete Claims:
+`authentik/data-authentik-valkey-0`, `jitmgmt/jitmgmt-fints`,
+`kite/kite-storage`, `wordpress-3/data-wordpress-mariadb-0` und
+`wordpress-3/wordpress`. Sie wurden nicht künstlich eingehängt.
+Die privaten Messdaten einschließlich Zuordnung und Wiederholungen liegen
+unter `/tmp/keller-inspection-20270101/direct-pvc/`.
+
+## Freigegebene direkte SQL-Nachkontrolle
+
+Alle 22 Instanzen wurden erfolgreich mit SELECT-Abfragen geprüft. Jede
+Verbindung bestätigte `default_transaction_read_only=on` und
+`transaction_read_only=on`. Elf Instanzen sind Primary, elf Standby. Die
+Abfrage erfasste sämtliche Slots einschließlich temporärer und logischer
+Slots, ohne den Filter der Exporterabfrage.
+
+| Namespace | Physischer Slot auf der Primary | Aktiv / wal_status | Zurückgehaltenes WAL | Timeline |
+| --- | --- | --- | --- | --- |
+| ciso-assistant | `_cnpg_ciso_assistant_pg_1` | ja / reserved | 0 B | 4 |
+| crowdsec | `_cnpg_crowdsec_pg_1` | ja / reserved | 0 B | 6 |
+| expense-tracker | `_cnpg_expense_pg_1` | ja / reserved | 0 B | 4 |
+| goloom | `_cnpg_goloom_pg_2` | ja / reserved | 0 B | 3 |
+| mailman | `_cnpg_mailman_pg_1` | ja / reserved | 0 B | 6 |
+| mastodon | `_cnpg_mastodon_pg_1` | ja / reserved | 0 B | 5 |
+| monitoring-db | `_cnpg_monitoring_pg_1` | ja / reserved | 0 B | 4 |
+| netbox | `_cnpg_netbox_pg_1` | ja / reserved | 0 B | 2 |
+| paperless-ngx | `_cnpg_paperless_pg_1` | ja / reserved | 0 B | 4 |
+| roundcube | `_cnpg_roundcube_pg_1` | ja / reserved | 0 B | 4 |
+| ruphish | `_cnpg_ruphish_pg_1` | ja / reserved | 0 B | 2 |
+
+Keine logischen oder temporären Slots, keine Slots auf Standbys. Alle elf
+Receiver und Primary-seitigen Replikationsverbindungen sind `streaming`,
+Replikation jeweils `async`. In allen elf Abfragen beträgt der Abstand von
+aktueller Primary-LSN zur Replay-LSN 0 B. Zwei nicht-NULL-Replay-Lags liegen
+bei rund 23,9 ms (CrowdSec) und 7,6 ms (Ruphish); die anderen neun sind NULL
+und werden nicht als 0 s interpretiert.
+
+`safe_wal_size` ist überall positiv, mindestens 2.163.811.096 B. Die
+konfigurierten `max_slot_wal_keep_size`-Werte sind PostgreSQL-GUC-Angaben:
+`2GB`, bei Mailman `8GB`, bei Mastodon `16GB`. Die Reserve wurde anhand der
+Rohwerte in Bytes geprüft, nicht aus gerundeten GB-Angaben abgeleitet.
+
+Checkpoint-Timeline von Primary und Standby, empfangene Timeline, Timeline
+des jüngsten Backup-End-WAL und zuletzt archivierten WAL stimmen bei allen
+elf Clustern überein. Das zuletzt archivierte Segment liegt jeweils auf
+oder hinter dem End-WAL des jüngsten abgeschlossenen Backups. Alle 22
+`pg_wal/archive_status`-Verzeichnisse enthalten 0 `.ready`-Dateien.
+Historische `failed_count`-Werte sind kumulativ: letzter Fehler spätestens
+am 28.12., jüngster Archivierungserfolg überall am 01.01. Die direkt mit
+`du` gemessenen WAL-Verzeichnisse belegen rund 0,55–0,61 GiB, trotz aktuell
+0 B Slot-Rückstand. Kein aktueller Slot-/Archivierungsstau und kein daraus
+begründeter weiterer Manifestfix.
+
+Die direkten SQL-Rohdaten und die Zusammenfassung liegen privat unter
+`/tmp/keller-inspection-20270101/direct-sql/`; keine Datenbank-Nutzdaten
+wurden abgefragt oder versioniert.
+
 ## Grenzen und nächste Schritte
 
-Kein neuer direkter `du`/`df`-Vergleich: die vorhandenen Read-only-Identitäten
-erlauben kein Pod-Exec. Die dafür nötige enge Ausnahme wurde angefragt, aber
-nicht vorausgesetzt. Kubelet-Werte sind deshalb **keine unabhängige Messung
-der tatsächlichen Verzeichnisbelegung**. Der direkte Abgleich vom 29.12.
-ersetzt keine neue Messung.
-
-Die Slotprüfung beruht auf aktuellen Exporterabfragen; deren SQL filtert
-temporäre Slots aus und exportiert weder `wal_status` noch `safe_wal_size`.
-Diese Felder und temporäre Slots bleiben bis zu freigegebenen SELECT-Abfragen
-auf allen 22 Instanzen ungeprüft. Keine fehlende Serie wird als 0 interpretiert.
 Kein Restore, unabhängiger vollständiger S3-Abgleich oder Zustellungstest an
 einzelne Empfänger wurde durchgeführt. Externe Ceph-/Proxmox-Systeme sind
 getrennt vom Kubernetes-Gesundheitsstatus zu bewerten.
