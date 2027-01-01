@@ -376,30 +376,6 @@
     "reason": "Existing chart/workload hardening debt at be0dfa3; fix the named resource before expiry."
   },
   {
-    "target": "apps_overlays_main_renovate.yaml",
-    "id": "KSV-0014",
-    "message": "Container 'renovate' of CronJob 'renovate' should set 'securityContext.readOnlyRootFilesystem' to true",
-    "count": 1,
-    "expires": "2027-01-18",
-    "reason": "Existing chart/workload hardening debt at be0dfa3; fix the named resource before expiry."
-  },
-  {
-    "target": "apps_overlays_main_renovate.yaml",
-    "id": "KSV-0118",
-    "message": "container renovate in renovate namespace is using the default security context",
-    "count": 1,
-    "expires": "2027-01-18",
-    "reason": "Existing chart/workload hardening debt at be0dfa3; fix the named resource before expiry."
-  },
-  {
-    "target": "apps_overlays_main_renovate.yaml",
-    "id": "KSV-0118",
-    "message": "cronjob renovate in renovate namespace is using the default security context, which allows root privileges",
-    "count": 1,
-    "expires": "2027-01-18",
-    "reason": "Existing chart/workload hardening debt at be0dfa3; fix the named resource before expiry."
-  },
-  {
     "target": "apps_overlays_main_roundcube.yaml",
     "id": "KSV-0014",
     "message": "Container 'roundcube' of Deployment 'roundcube' should set 'securityContext.readOnlyRootFilesystem' to true",
