@@ -22,7 +22,7 @@ spec:
           # Docker Official Image (docker-library, gleiche Quelle phpmyadmin/docker), wird bei
           # PHP-Updates neu gebaut – anders als phpmyadmin/phpmyadmin (letzter Build 10/2025, PHP 8.3.26).
           # Digest = Build vom 17.12.2026 mit PHP 8.3.38 (PHP-Sicherheitsrelease 17.12.2026).
-          image: phpmyadmin:5.2.3-apache@sha256:d83e1d3f616cee67a335bcf51010e3c2f62ada3d0afc9a9f6b765873c75e126a
+          image: phpmyadmin:5.2.3-apache@sha256:f56eda31dc741a8e2e785ca74afc825e368f1f6dc4ee2f85e70e69c47de5f0c1
           ports:
             - containerPort: 80
           env:
