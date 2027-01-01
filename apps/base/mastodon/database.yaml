@@ -20,7 +20,7 @@ spec:
   primaryUpdateStrategy: unsupervised
   # Explizit gepinnt: PG 16 wie die Bestandsinstanz (damals 16.14), Restore per
   # logischem Dump. Kein Major-Wechsel waehrend der Migration.
-  imageName: ghcr.io/cloudnative-pg/postgresql:16.15-202610190958-system-bookworm@sha256:34be1a40793eb0f1452200cb52facebdc6c4a2fb8ca040688788eda07b7529a0
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.16-202612140810-system-bookworm@sha256:dd8bfe388482515e05c868a93f6915fedb553fde20c86e736ab2833666c9f3a2
   storage:
     size: 64Gi # Quell-DB 21 GB (22.09.2026); Luft fuer Restore und Migrationen
     storageClass: ceph-rbd # CNPG-Feld heißt storageClass (nicht storageClassName)
