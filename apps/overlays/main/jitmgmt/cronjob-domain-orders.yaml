@@ -34,7 +34,7 @@ spec:
           initContainers:
             # Same as in deployment-patch.yaml: ssh and gpg insist on strict permissions.
             - name: prepare-secrets
-              image: registry.jit-creatives.de/jit/jitmgmt:944ab755
+              image: registry.jit-creatives.de/jit/jitmgmt:d8ae6291
               command:
                 - sh
                 - -ec
@@ -56,7 +56,7 @@ spec:
                 capabilities: { drop: ["ALL"] }
           containers:
             - name: domain-orders
-              image: registry.jit-creatives.de/jit/jitmgmt:944ab755
+              image: registry.jit-creatives.de/jit/jitmgmt:d8ae6291
               command: ["sh", "-c", "python manage.py process_domain_orders"]
               envFrom:
                 - configMapRef: { name: jitmgmt-config }
