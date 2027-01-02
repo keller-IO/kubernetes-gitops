@@ -92,9 +92,10 @@ need separate retention review when changing StatefulSets.
 
 Trivy uses the locked dev-shell version and a digest-pinned checks bundle in
 `security-config.json`. The initial 277 HIGH/CRITICAL misconfigurations are
-recorded as 243 exact target/check/message/count exceptions in
-`known-gaps/security.json`, expiring **2027-01-18**. These are existing security
-debt, not approved defaults. New, changed, increased, expired or stale findings
+recorded as exact target/check/message/count exceptions in
+`known-gaps/security.json`. Since the review on 2027-01-02, 217 remain: 90
+fixable ones expire **2027-04-30**, 127 false positives or accepted findings
+expire **2028-01-18**. CI fails for every PR from the expiry date on. New, changed, increased, expired or stale findings
 fail; fixing a finding requires deleting its exception. Review checker bundle
 updates and regenerate only entries that still apply, never an automatic new
 baseline for all findings. Secret scanning has no finding exceptions and exits

@@ -19,7 +19,6 @@ apps/base/phpmyadmin
 apps/base/roundcube
 apps/base/wordpress
 infrastructure/base/argocd
-infrastructure/base/authentik
 infrastructure/base/cert-manager
 infrastructure/base/cilium
 infrastructure/base/ingress-nginx
